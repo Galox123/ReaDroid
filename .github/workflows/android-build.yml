@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - readroid/functional_fix_ifuq9ve9
     paths:
       - 'ci/android-smoke/**'
       - '.github/workflows/android-build.yml'
