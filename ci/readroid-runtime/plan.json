@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "package": "com.readroid.reconstructed",
+  "activity": "com.readroid.reconstructed.MainActivity",
+  "steps": [
+    {
+      "action": "launch",
+      "name": "Abrir actividade principal"
+    },
+    {
+      "action": "assert_app",
+      "name": "Confirmar interface da aplicação visível"
+    },
+    {
+      "action": "restart",
+      "name": "Reiniciar aplicação"
+    },
+    {
+      "action": "assert_app",
+      "name": "Confirmar interface visível após reinício"
+    }
+  ]
+}

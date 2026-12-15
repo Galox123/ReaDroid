@@ -1,0 +1,10 @@
+{
+  "kind": "automatic_smoke_plan",
+  "package": "com.readroid.reconstructed",
+  "launcher": "com.readroid.reconstructed.MainActivity",
+  "manifest": "app/src/main/AndroidManifest.xml",
+  "gradle": "app/build.gradle.kts",
+  "limitations": [
+    "Apenas abertura/reinício e presença da UI; funcionalidades específicas requerem contratos adicionais."
+  ]
+}
