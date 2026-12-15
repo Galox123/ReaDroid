@@ -32,7 +32,7 @@ fun ReconstructedApp(context: Context) {
     var darkTheme by remember { mutableStateOf(repository.isDarkTheme()) }
 
     MaterialTheme(
-        colorScheme = if (darkTheme) darkColorScheme(LocalContext.current) else lightColorScheme(LocalContext.current)
+        colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()
     ) {
         Scaffold(
             bottomBar = {
@@ -57,7 +57,14 @@ fun ReconstructedApp(context: Context) {
                     AppTab.Updates -> UpdatesScreen()
                     AppTab.History -> HistoryScreen(repository = repository)
                     AppTab.Browse -> BrowseScreen()
-                    AppTab.More -> MoreScreen(repository = repository)
+                    AppTab.More -> MoreScreen(
+                        repository = repository,
+                        darkTheme = darkTheme,
+                        onDarkThemeChanged = { enabled ->
+                            darkTheme = enabled
+                            repository.saveDarkTheme(enabled)
+                        }
+                    )
                 }
                 selectedItemId?.let { itemId ->
                     ItemDetailScreen(
@@ -139,12 +146,16 @@ private fun BrowseScreen() {
 }
 
 @Composable
-private fun MoreScreen(repository: LibraryRepository) {
+private fun MoreScreen(
+    repository: LibraryRepository,
+    darkTheme: Boolean,
+    onDarkThemeChanged: (Boolean) -> Unit
+) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Mais", style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(16.dp))
         Text("Definições locais", style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
-        SettingsScreen(repository = repository)
+        SettingsScreen(repository = repository, darkTheme = darkTheme, onDarkThemeChanged = onDarkThemeChanged)
     }
 }
