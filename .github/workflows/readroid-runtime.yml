@@ -3,7 +3,7 @@ name: ReaDroid Runtime Validation
 on:
   push:
     branches:
-      - 'readroid/runtime_validation_ifuq9ve9'
+      - 'readroid/runtime_validation2_ifuq9ve9'
     paths:
       - '.github/workflows/readroid-runtime.yml'
       - 'ci/readroid-runtime/**'
@@ -52,7 +52,7 @@ jobs:
         run: |
           mkdir -p runtime-results
           if [ ! -f runtime-results/report.txt ]; then
-            printf '%s\n' 'READROID - Runtime Validation 2.11' 'Estado: infrastructure_error' 'Execução não iniciada ou interrompida. Consultar os logs do workflow.' > runtime-results/report.txt
+            printf '%s\n' 'READROID - Runtime Validation 2.12' 'Estado: infrastructure_error' 'Execução não iniciada ou interrompida. Consultar os logs do workflow.' > runtime-results/report.txt
             printf '%s\n' '{"status":"infrastructure_error","passed_steps":0,"error":"Execução não iniciada ou interrompida."}' > runtime-results/report.json
           fi
       - name: Upload runtime report
