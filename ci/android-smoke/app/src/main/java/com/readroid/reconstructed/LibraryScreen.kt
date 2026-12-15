@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     repository: LibraryRepository,
@@ -44,7 +45,6 @@ fun LibraryScreen(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
         )
 
-@OptIn(ExperimentalMaterial3Api::class)
         var expanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(
             expanded = expanded,
@@ -56,7 +56,7 @@ fun LibraryScreen(
                 onValueChange = {},
                 label = { Text("Ordenar por") },
                 readOnly = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.menuAnchor().fillMaxWidth()
             )
             ExposedDropdownMenu(
                 expanded = expanded,
