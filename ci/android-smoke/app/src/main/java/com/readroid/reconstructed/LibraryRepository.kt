@@ -25,7 +25,7 @@ class LibraryRepository(private val context: Context) {
         return prefs.getBoolean(darkThemeKey, false)
     }
 
-    suspend fun saveDarkTheme(dark: Boolean) {
+    fun saveDarkTheme(dark: Boolean) {
         prefs.edit().putBoolean(darkThemeKey, dark).apply()
     }
 
