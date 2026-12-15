@@ -17,7 +17,7 @@ ACTIVITY = re.compile(r"\.?[A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*")
 LABEL = re.compile(r"[A-Za-z0-9_-]{1,48}")
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 SELECTORS = {"text", "contains", "description", "resource", "class", "checked", "checkable", "near_text"}
-ACTIONS = {"launch", "restart", "assert", "assert_absent", "tap", "capture", "assert_darker", "back", "type"}
+ACTIONS = {"launch", "restart", "assert", "assert_absent", "assert_app", "tap", "capture", "assert_darker", "back", "type"}
 MAX_STEPS = 40
 MAX_SECONDS = 420
 
@@ -54,8 +54,9 @@ def validate_plan(data):
         raise ValueError("Pacote Android inválido.")
     if not isinstance(data["activity"], str) or not ACTIVITY.fullmatch(data["activity"]):
         raise ValueError("Activity inválida.")
-    if not data["activity"].startswith(".") and not data["activity"].startswith(data["package"] + "."):
-        raise ValueError("Activity deve pertencer ao pacote autorizado.")
+    # The component always uses package/activity; Java namespace can differ from applicationId.
+    if not data["activity"].startswith(".") and "." not in data["activity"]:
+        raise ValueError("Activity deve ser relativa ou totalmente qualificada.")
     steps = data["steps"]
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
         raise ValueError("1 a 40 passos permitidos.")
@@ -93,7 +94,7 @@ def validate_plan(data):
                 raise ValueError("Comparação visual inválida.")
         if action=="type" and (not isinstance(step["text"],str) or not re.fullmatch(r"[A-Za-z0-9 ._-]{1,80}",step["text"])):
             raise ValueError("Apenas texto de teste ASCII simples; nenhum comando shell.")
-    if steps[0]["action"]!="launch" or not any(s["action"] in ("assert","assert_absent","assert_darker") for s in steps):
+    if steps[0]["action"]!="launch" or not any(s["action"] in ("assert","assert_absent","assert_darker","assert_app") for s in steps):
         raise ValueError("O plano deve começar por launch e incluir uma validação.")
     return data
 
@@ -293,6 +294,17 @@ class Android:
             raise ValidationError("Não foi possível obter UI válida da aplicação: "+last[:180])
         raise SelectorFailure(("Elemento ainda presente: " if absent else "Seletor não encontrado ou ambíguo: ")+json.dumps(selector,ensure_ascii=False)+" "+last[:180])
 
+    def assert_app(self):
+        end=min(self.deadline,time.monotonic()+25)
+        while time.monotonic()<end:
+            try:
+                root=self.hierarchy()
+                if any(n.attrib.get("package")==self.package and rectangle(n) is not None for n in root.iter("node")):
+                    return
+            except (ValidationError,ET.ParseError): pass
+            time.sleep(.5)
+        raise SelectorFailure("Não foi possível confirmar a interface do pacote autorizado no ecrã.")
+
     def screenshot(self):
         raw=self.adb("exec-out","screencap","-p",timeout=12)
         if not raw.startswith(b"\x89PNG\r\n\x1a\n") or len(raw)>20_000_000:
@@ -320,6 +332,7 @@ def execute(android,plan,apk,output):
             try:
                 action=step["action"]
                 if action in ("launch","restart"): android.launch(restart=action=="restart")
+                elif action=="assert_app": android.assert_app()
                 elif action in ("assert","assert_absent"): row["matches"]=android.locate(step["selector"],absent=action=="assert_absent")
                 elif action=="tap":
                     x,y=android.locate(step["selector"],tap=True)
