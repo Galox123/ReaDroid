@@ -200,6 +200,25 @@ def luminance(png):
         return round(statistics.median(im.getdata()),1)
 
 
+def parse_viewport(size,density):
+    # Android can report both physical and override values. Prefer real override
+    # if present, independent of exact output whitespace/device resolution.
+    dimensions=re.findall(r'(?im)^\s*(Physical|Override)\s+size\s*:\s*(\d+)\s*x\s*(\d+)\s*$',size)
+    densities=re.findall(r'(?im)^\s*(Physical|Override)\s+density\s*:\s*(\d+)\s*$',density)
+    def prefer(rows):
+        return next((row for row in rows if row[0].lower()=="override"),rows[-1] if rows else None)
+    dim=prefer(dimensions);dpi=prefer(densities)
+    result={"size_output":size.strip()[:180],"density_output":density.strip()[:180]}
+    if not dim or not dpi or not 1<=int(dpi[1])<=2000:
+        result["warning"]="Perfil não interpretado; execução e evidência continuam."
+        return result
+    width,height,d=int(dim[1]),int(dim[2]),int(dpi[1])
+    result.update(width_px=width,height_px=height,density_dpi=d,width_dp=round(width*160/d,1),height_dp=round(height*160/d,1))
+    if result["height_dp"]<700:
+        result["warning"]="Altura inferior a 700 dp; podem existir controlos parcialmente cortados."
+    return result
+
+
 class Android:
     def __init__(self,serial,package,activity):
         if not re.fullmatch(r"emulator-\d{4,5}",serial):
@@ -230,15 +249,12 @@ class Android:
 
     def install(self,apk):
         self.verify_emulator()
-        # Explicit modern-phone viewport on the isolated emulator; no physical device changes.
-        self.adb("shell","wm","size","1080x2400")
-        self.adb("shell","wm","density","440")
-        size=self.adb("shell","wm","size").decode("utf-8","replace")
-        density=self.adb("shell","wm","density").decode("utf-8","replace")
-        if "Override size: 1080x2400" not in size or "Override density: 440" not in density:
-            raise ValidationError("Não foi possível confirmar o perfil de ecrã do emulador.")
-        self.viewport={"width_px":1080,"height_px":2400,"density_dpi":440}
-
+        # The AVD hardware profile is selected by CI. Record the actual viewport;
+        # never fail an otherwise usable emulator because of a display override.
+        size=self.adb("shell","wm","size",check=False).decode("utf-8","replace")
+        density=self.adb("shell","wm","density",check=False).decode("utf-8","replace")
+        self.viewport=parse_viewport(size,density)
+        print("[REA] Perfil efetivo:",json.dumps(self.viewport,ensure_ascii=False),flush=True)
         result=self.adb("install","-r",str(apk),timeout=90).decode("utf-8","replace")
         if "Success" not in result: raise ValidationError("Instalação não confirmada.")
 
@@ -290,7 +306,7 @@ class Android:
 
 def execute(android,plan,apk,output):
     output=Path(output); output.mkdir(parents=True,exist_ok=False)
-    report={"engine":"ReaDroid Runtime Validation","version":"2.12","package":plan["package"],
+    report={"engine":"ReaDroid Runtime Validation","version":"2.13","package":plan["package"],
             "apk_sha256":hashlib.sha256(Path(apk).read_bytes()).hexdigest(),"status":"infrastructure_error","steps":[],
             "limitations":["Plano explícito, não cobertura exaustiva.","Apenas um emulador Android; sem validação do dispositivo físico."]}
     start=time.monotonic()
@@ -344,7 +360,7 @@ def execute(android,plan,apk,output):
         report["planned_steps"]=len(plan["steps"])
         report["not_run_steps"]=len(plan["steps"])-len(report["steps"])
         (output/"report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
-        lines=["READROID - Runtime Validation 2.12","Estado: "+report["status"],"Pacote: "+report["package"],
+        lines=["READROID - Runtime Validation 2.13","Estado: "+report["status"],"Pacote: "+report["package"],
                "APK SHA256: "+report["apk_sha256"],f"Passos aprovados: {report['passed_steps']}/{report['planned_steps']}",
                f"Passos não executados: {report['not_run_steps']}",f"Duração: {report['duration_seconds']} segundos",""]
         for row in report["steps"]:
