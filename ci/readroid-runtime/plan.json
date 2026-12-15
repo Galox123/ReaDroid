@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "package": "com.readroid.reconstructed",
+  "activity": ".MainActivity",
+  "steps": [
+    {
+      "action": "launch",
+      "name": "Abrir a aplicação"
+    },
+    {
+      "action": "assert",
+      "name": "Biblioteca disponível",
+      "selector": {
+        "text": "Biblioteca"
+      }
+    },
+    {
+      "action": "tap",
+      "name": "Abrir Mais",
+      "selector": {
+        "contains": "Mais"
+      }
+    },
+    {
+      "action": "assert",
+      "name": "Definições visíveis",
+      "selector": {
+        "text": "Definições"
+      }
+    },
+    {
+      "action": "assert",
+      "name": "Tema claro inicial",
+      "selector": {
+        "class": "android.widget.Switch",
+        "checked": false
+      }
+    },
+    {
+      "action": "capture",
+      "name": "Capturar tema claro",
+      "capture": "light"
+    },
+    {
+      "action": "tap",
+      "name": "Ativar tema escuro",
+      "selector": {
+        "class": "android.widget.Switch",
+        "checked": false
+      }
+    },
+    {
+      "action": "assert",
+      "name": "Interruptor ativo",
+      "selector": {
+        "class": "android.widget.Switch",
+        "checked": true
+      }
+    },
+    {
+      "action": "assert_darker",
+      "name": "Confirmar alteração visual real",
+      "baseline": "light",
+      "min_delta": 40
+    },
+    {
+      "action": "restart",
+      "name": "Fechar e reabrir a aplicação"
+    },
+    {
+      "action": "assert",
+      "name": "Biblioteca após reinício",
+      "selector": {
+        "text": "Biblioteca"
+      }
+    },
+    {
+      "action": "tap",
+      "name": "Reabrir Mais",
+      "selector": {
+        "contains": "Mais"
+      }
+    },
+    {
+      "action": "assert",
+      "name": "Preferência de tema preservada",
+      "selector": {
+        "class": "android.widget.Switch",
+        "checked": true
+      }
+    },
+    {
+      "action": "assert_darker",
+      "name": "Tema escuro preservado visualmente",
+      "baseline": "light",
+      "min_delta": 40
+    },
+    {
+      "action": "tap",
+      "name": "Voltar à Biblioteca",
+      "selector": {
+        "text": "Biblioteca"
+      }
+    },
+    {
+      "action": "tap",
+      "name": "Abrir menu de ordenação",
+      "selector": {
+        "contains": "Ordenar por"
+      }
+    },
+    {
+      "action": "assert",
+      "name": "Opção Autor disponível",
+      "selector": {
+        "text": "Autor"
+      }
+    },
+    {
+      "action": "tap",
+      "name": "Selecionar Autor",
+      "selector": {
+        "text": "Autor"
+      }
+    },
+    {
+      "action": "assert",
+      "name": "Ordenação selecionada",
+      "selector": {
+        "contains": "Autor"
+      }
+    },
+    {
+      "action": "assert_absent",
+      "name": "Menu fecha após seleção",
+      "selector": {
+        "text": "Data de adição"
+      }
+    },
+    {
+      "action": "restart",
+      "name": "Reiniciar para validar ordenação"
+    },
+    {
+      "action": "assert",
+      "name": "Preferência de ordenação preservada",
+      "selector": {
+        "contains": "Autor"
+      }
+    }
+  ]
+}
