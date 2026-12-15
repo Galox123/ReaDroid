@@ -9,10 +9,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(repository: LibraryRepository) {
+fun SettingsScreen(
+    repository: LibraryRepository,
+    darkTheme: Boolean,
+    onDarkThemeChanged: (Boolean) -> Unit
+) {
     val scope = rememberCoroutineScope()
     var sortOrder by remember { mutableStateOf(repository.getSortOrder()) }
-    var darkTheme by remember { mutableStateOf(repository.isDarkTheme()) }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Definições", style = MaterialTheme.typography.headlineMedium)
@@ -42,10 +45,7 @@ fun SettingsScreen(repository: LibraryRepository) {
 
         Switch(
             checked = darkTheme,
-            onCheckedChange = { isDark ->
-                darkTheme = isDark
-                scope.launch { repository.saveDarkTheme(isDark) }
-            },
+            onCheckedChange = onDarkThemeChanged,
             modifier = Modifier.align(Alignment.Start)
         )
         Text("Tema escuro")
