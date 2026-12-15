@@ -32,8 +32,9 @@
       "action": "assert",
       "name": "Tema claro inicial",
       "selector": {
-        "class": "android.widget.Switch",
-        "checked": false
+        "checked": false,
+        "checkable": true,
+        "near_text": "Tema escuro"
       }
     },
     {
@@ -45,16 +46,18 @@
       "action": "tap",
       "name": "Ativar tema escuro",
       "selector": {
-        "class": "android.widget.Switch",
-        "checked": false
+        "checked": false,
+        "checkable": true,
+        "near_text": "Tema escuro"
       }
     },
     {
       "action": "assert",
       "name": "Interruptor ativo",
       "selector": {
-        "class": "android.widget.Switch",
-        "checked": true
+        "checked": true,
+        "checkable": true,
+        "near_text": "Tema escuro"
       }
     },
     {
@@ -85,8 +88,9 @@
       "action": "assert",
       "name": "Preferência de tema preservada",
       "selector": {
-        "class": "android.widget.Switch",
-        "checked": true
+        "checked": true,
+        "checkable": true,
+        "near_text": "Tema escuro"
       }
     },
     {
