@@ -9,43 +9,39 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(repository: LibraryRepository) {
+fun SettingsScreen(
+    repository: LibraryRepository,
+    darkTheme: Boolean,
+    onDarkThemeChanged: (Boolean) -> Unit
+) {
     val scope = rememberCoroutineScope()
     var sortOrder by remember { mutableStateOf(repository.getSortOrder()) }
-    var darkTheme by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
         Text("Definições", style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(16.dp))
-
         Text("Ordem padrão", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
 
-        Column {
-            LibrarySortOrder.values().forEach { order ->
+        LibrarySortOrder.values().forEach { order ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(
                     selected = sortOrder == order,
                     onClick = {
                         sortOrder = order
                         scope.launch { repository.saveSortOrder(order) }
                     }
-                ) {
-                    Text(order.label)
-                }
+                )
+                Text(order.label)
             }
         }
-
         Spacer(modifier = Modifier.height(24.dp))
-
         Text("Aparência", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Switch(
-            checked = darkTheme,
-            onCheckedChange = { darkTheme = it },
-            modifier = Modifier.align(Alignment.Start)
-        ) {
-            Text("Tema escuro")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Tema escuro", modifier = Modifier.weight(1f))
+            Switch(
+                checked = darkTheme,
+                onCheckedChange = onDarkThemeChanged
+            )
         }
     }
 }

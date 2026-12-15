@@ -1,6 +1,7 @@
 package com.readroid.reconstructed
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,7 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 
 private enum class AppTab(
     val label: String,
@@ -30,7 +30,12 @@ fun ReconstructedApp(context: Context) {
     var selectedItemId by remember { mutableStateOf<String?>(null) }
     var editingItemId by remember { mutableStateOf<String?>(null) }
 
-    MaterialTheme {
+    var darkTheme by remember { mutableStateOf(repository.getDarkTheme()) }
+    BackHandler(enabled = selectedItemId != null || editingItemId != null) {
+        if (editingItemId != null) editingItemId = null else selectedItemId = null
+    }
+
+    MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
         Scaffold(
             bottomBar = {
                 NavigationBar {
@@ -39,37 +44,45 @@ fun ReconstructedApp(context: Context) {
                             icon = { Text(tab.iconLabel, fontSize = 20.sp) },
                             label = { Text(tab.label) },
                             selected = selectedTab == tab,
-                            onClick = { selectedTab = tab }
+                            onClick = { selectedTab = tab; selectedItemId = null; editingItemId = null }
                         )
                     }
                 }
             }
         ) { padding ->
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                when (selectedTab) {
-                    AppTab.Library -> LibraryScreen(
+                val editId = editingItemId
+                val detailId = selectedItemId
+                when {
+                    editId != null -> ItemEditScreen(
                         repository = repository,
-                        onItemSelected = { selectedItemId = it }
+                        itemId = editId,
+                        onDismiss = { editingItemId = null }
                     )
-                    AppTab.Updates -> UpdatesScreen()
-                    AppTab.History -> HistoryScreen(repository = repository)
-                    AppTab.Browse -> BrowseScreen()
-                    AppTab.More -> MoreScreen(repository = repository)
-                }
-                selectedItemId?.let { itemId ->
-                    ItemDetailScreen(
+                    detailId != null -> ItemDetailScreen(
                         repository = repository,
-                        itemId = itemId,
+                        itemId = detailId,
                         onDismiss = { selectedItemId = null },
                         onEdit = { editingItemId = it }
                     )
-                }
-                editingItemId?.let { itemId ->
-                    ItemEditScreen(
-                        repository = repository,
-                        itemId = itemId,
-                        onDismiss = { editingItemId = null }
-                    )
+                    else -> when (selectedTab) {
+                        AppTab.Library -> LibraryScreen(
+                            repository = repository,
+                            onItemSelected = { selectedItemId = it },
+                            onItemEdit = { editingItemId = it }
+                        )
+                        AppTab.Updates -> UpdatesScreen()
+                        AppTab.History -> HistoryScreen(repository = repository)
+                        AppTab.Browse -> BrowseScreen()
+                        AppTab.More -> MoreScreen(
+                            repository = repository,
+                            darkTheme = darkTheme,
+                            onDarkThemeChanged = { enabled ->
+                                repository.saveDarkTheme(enabled)
+                                darkTheme = enabled
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -84,14 +97,13 @@ private fun UpdatesScreen() {
         verticalArrangement = Arrangement.Center
     ) {
         Text("Atualizações", style = MaterialTheme.typography.headlineMedium)
-        Text("Verifique aqui as atualizações disponíveis.", style = MaterialTheme.typography.bodyMedium)
+        Text("Sem fontes de atualizações configuradas.", style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
 private fun HistoryScreen(repository: LibraryRepository) {
     val history by remember { mutableStateOf(repository.getHistory()) }
-    val scope = rememberCoroutineScope()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Histórico", style = MaterialTheme.typography.headlineMedium)
@@ -109,15 +121,9 @@ private fun HistoryScreen(repository: LibraryRepository) {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    IconButton(onClick = {
-                        scope.launch {
-                            // Ação reservada para futuras interações com o histórico
-                        }
-                    }) {
-                        Text("ℹ", fontSize = 18.sp)
-                    }
+
                 }
-                Divider()
+                HorizontalDivider()
             }
         }
     }
@@ -131,26 +137,19 @@ private fun BrowseScreen() {
         verticalArrangement = Arrangement.Center
     ) {
         Text("Navegar", style = MaterialTheme.typography.headlineMedium)
-        Text("Navegue por fontes e conteúdos disponíveis.", style = MaterialTheme.typography.bodyMedium)
+        Text("O catálogo externo não está configurado neste projeto local.", style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
-private fun MoreScreen(repository: LibraryRepository) {
+private fun MoreScreen(
+    repository: LibraryRepository,
+    darkTheme: Boolean,
+    onDarkThemeChanged: (Boolean) -> Unit
+) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Mais", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(16.dp))
-        Text("Definições locais", style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
-        SettingsScreen(repository = repository)
-    }
-}
-private fun MoreScreen(repository: LibraryRepository) {
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Mais", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(16.dp))
-        Text("Definições locais", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-        SettingsScreen(repository = repository)
+        SettingsScreen(repository, darkTheme, onDarkThemeChanged)
     }
 }

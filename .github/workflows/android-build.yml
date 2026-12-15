@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - readroid/repair_e58ieuz7
     paths:
       - 'ci/android-smoke/**'
       - '.github/workflows/android-build.yml'

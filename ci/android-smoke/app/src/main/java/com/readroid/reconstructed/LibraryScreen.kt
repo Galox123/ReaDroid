@@ -9,14 +9,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.MainScope
 import kotlinx.coroutines.launch
 import java.util.UUID
 
 @Composable
 fun LibraryScreen(
     repository: LibraryRepository,
-    onItemSelected: (String) -> Unit
+    onItemSelected: (String) -> Unit,
+    onItemEdit: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var items by remember { mutableStateOf(emptyList<LibraryItem>()) }
@@ -24,7 +24,8 @@ fun LibraryScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
     var newAuthor by remember { mutableStateOf("") }
-    val scope = remember { MainScope() }
+    val scope = rememberCoroutineScope()
+    var sortExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         items = repository.getSortedItems(sortOrder)
@@ -44,19 +45,16 @@ fun LibraryScreen(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
         )
 
-        ExposedDropdownMenuBox(
-            expanded = false,
-            onExpandedChange = {},
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-        ) {
-            ExposedDropdownMenu(
-                expanded = false,
-                onDismissRequest = {}
-            ) {
+        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            OutlinedButton(onClick = { sortExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Ordenar por: " + sortOrder.label)
+            }
+            DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
                 LibrarySortOrder.values().forEach { order ->
                     DropdownMenuItem(
                         text = { Text(order.label) },
                         onClick = {
+                            sortExpanded = false
                             sortOrder = order
                             scope.launch {
                                 repository.saveSortOrder(order)
@@ -66,19 +64,15 @@ fun LibraryScreen(
                     )
                 }
             }
-            TextField(
-                value = sortOrder.label,
-                onValueChange = {},
-                label = { Text("Ordenar por") },
-                readOnly = true,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
 
         Button(onClick = { showAddDialog = true }) {
             Text("Adicionar registo")
         }
 
+        if (filtered.isEmpty()) {
+            Text(if (query.isBlank()) "A biblioteca está vazia." else "Nenhum registo encontrado.")
+        }
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(filtered, key = { it.id }) { item ->
                 Row(
@@ -95,7 +89,7 @@ fun LibraryScreen(
                     IconButton(onClick = {
                         onItemSelected(item.id)
                     }) {
-                        Text("🔍", fontSize = 18.sp)
+                        Text("Detalhes", fontSize = 12.sp)
                     }
                     IconButton(onClick = {
                         scope.launch {
@@ -118,12 +112,12 @@ fun LibraryScreen(
                         )
                     }
                     IconButton(onClick = {
-                        editingItemId = item.id
+                        onItemEdit(item.id)
                     }) {
                         Text("✎", fontSize = 18.sp)
                     }
                 }
-                Divider()
+                HorizontalDivider()
             }
         }
 

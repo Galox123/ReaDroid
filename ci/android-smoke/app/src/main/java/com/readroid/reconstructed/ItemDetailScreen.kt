@@ -1,13 +1,12 @@
 package com.readroid.reconstructed
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 @Composable
@@ -17,21 +16,10 @@ fun ItemDetailScreen(
     onDismiss: () -> Unit,
     onEdit: (String) -> Unit
 ) {
-    val item by remember { mutableStateOf(repository.getItemById(itemId)) }
+    var item by remember(itemId) { mutableStateOf(repository.getItemById(itemId)) }
     val scope = rememberCoroutineScope()
-
-    val editLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.data != null) {
-            val updatedId = result.data.getStringExtra("EDITED_ITEM_ID") ?: itemId
-            val updatedItem = repository.getItemById(updatedId)
-            if (updatedItem != null) {
-                scope.launch {
-                    repository.recordEdit(item ?: updatedItem, updatedItem)
-                }
-            }
-        }
+    LaunchedEffect(itemId) {
+        item?.let { repository.recordView(it) }
     }
 
     Column(
@@ -41,56 +29,36 @@ fun ItemDetailScreen(
         Text("Detalhes do registo", style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(16.dp))
 
-        item?.let { item ->
-            Text(item.title, style = MaterialTheme.typography.titleLarge)
-            Text(
-                item.author.takeIf { it.isNotEmpty() } ?: "Sem autor",
-                style = MaterialTheme.typography.bodyMedium
-            )
+        val current = item
+        if (current != null) {
+            Text(current.title, style = MaterialTheme.typography.titleLarge)
+            Text(current.author.ifBlank { "Sem autor" }, style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(8.dp))
-            Text(item.description.takeIf { it.isNotEmpty() } ?: "Sem descrição", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                item.category.takeIf { it.isNotEmpty() } ?: "Sem categoria",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            Text(current.description.ifBlank { "Sem descrição" })
+            Text(current.category.ifBlank { "Sem categoria" })
             Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
-            ) {
+            Row(horizontalArrangement = Arrangement.Center) {
                 IconButton(onClick = {
                     scope.launch {
-                        repository.toggleFavorite(item.id)
+                        repository.toggleFavorite(current.id)
+                        item = repository.getItemById(current.id)
                     }
                 }) {
                     Text(
-                        text = if (item.isFavorite) "★" else "☆",
+                        text = if (current.isFavorite) "★" else "☆",
                         fontSize = 24.sp,
-                        color = if (item.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (current.isFavorite) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Button(onClick = {
-                    scope.launch {
-                        repository.recordView(item)
-                    }
-                    onDismiss()
-                }) {
-                    Text("Fechar e registar visualização")
-                }
-                Button(onClick = {
-                    val intent = android.content.Intent(LocalContext.current, ItemEditActivity::class.java).apply {
-                        putExtra("ITEM_ID", item.id)
-                    }
-                    editLauncher.launch(intent)
-                }) {
+                Button(onClick = { onEdit(current.id) }) {
                     Text("Editar")
                 }
+                TextButton(onClick = onDismiss) { Text("Fechar") }
             }
-        } ?: run {
-            Text("Registo não encontrado", style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onDismiss) {
-                Text("Fechar")
-            }
+        } else {
+            Text("Registo não encontrado")
+            Button(onClick = onDismiss) { Text("Fechar") }
         }
     }
 }

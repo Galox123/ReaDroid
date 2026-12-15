@@ -14,9 +14,9 @@ fun ItemEditScreen(
     itemId: String,
     onDismiss: () -> Unit
 ) {
-    val item by remember { mutableStateOf(repository.getItemById(itemId)) }
-    var editedTitle by remember { mutableStateOf(item?.title ?: "") }
-    var editedAuthor by remember { mutableStateOf(item?.author ?: "") }
+    val item by remember(itemId) { mutableStateOf(repository.getItemById(itemId)) }
+    var editedTitle by remember(itemId) { mutableStateOf(item?.title ?: "") }
+    var editedAuthor by remember(itemId) { mutableStateOf(item?.author ?: "") }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(item) {
@@ -60,8 +60,8 @@ fun ItemEditScreen(
                                     author = editedAuthor.trim()
                                 )
                             )
+                            onDismiss()
                         }
-                        onDismiss()
                     }
                 }) {
                     Text("Guardar")

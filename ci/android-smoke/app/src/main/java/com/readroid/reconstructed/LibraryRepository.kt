@@ -13,18 +13,18 @@ data class LibraryHistoryEntry(
     val details: String? = null
 )
 
-enum class LibrarySortOrder {
-    Title,
-    Author,
-    AddedAt,
-    Favorite
-}
-
 class LibraryRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("reconstructed_library", Context.MODE_PRIVATE)
     private val itemsKey = "library_items"
     private val historyKey = "library_history"
     private val sortOrderKey = "library_sort_order"
+    private val darkThemeKey = "library_dark_theme"
+
+    fun getDarkTheme(): Boolean = prefs.getBoolean(darkThemeKey, false)
+
+    fun saveDarkTheme(enabled: Boolean) {
+        prefs.edit().putBoolean(darkThemeKey, enabled).apply()
+    }
 
     fun getSortOrder(): LibrarySortOrder {
         val ordinal = prefs.getInt(sortOrderKey, LibrarySortOrder.Title.ordinal)
@@ -45,6 +45,8 @@ class LibraryRepository(private val context: Context) {
                     id = obj.getString("id"),
                     title = obj.getString("title"),
                     author = obj.optString("author", ""),
+                    description = obj.optString("description", ""),
+                    category = obj.optString("category", ""),
                     addedAt = obj.optLong("addedAt", System.currentTimeMillis()),
                     isFavorite = obj.optBoolean("isFavorite", false)
                 )
@@ -62,7 +64,7 @@ class LibraryRepository(private val context: Context) {
         LibrarySortOrder.Title -> compareBy({ it.title.lowercase() })
         LibrarySortOrder.Author -> compareBy({ it.author.lowercase() })
         LibrarySortOrder.AddedAt -> compareByDescending({ it.addedAt })
-        LibrarySortOrder.Favorite -> compareByDescending({ it.isFavorite }).thenBy({ it.title.lowercase() })
+        LibrarySortOrder.Favorite -> compareByDescending<LibraryItem> { it.isFavorite }.thenBy { it.title.lowercase() }
     }
 
     suspend fun saveItems(items: List<LibraryItem>) {
@@ -72,6 +74,8 @@ class LibraryRepository(private val context: Context) {
             obj.put("id", item.id)
             obj.put("title", item.title)
             obj.put("author", item.author)
+            obj.put("description", item.description)
+            obj.put("category", item.category)
             obj.put("addedAt", item.addedAt)
             obj.put("isFavorite", item.isFavorite)
             array.put(obj)
