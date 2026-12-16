@@ -34,9 +34,9 @@ try:
  sh('pm','clear',pkg)
  sh('logcat','-b','crash','-c')
  start();find('Importar APK');snap('home');passed('Standalone launch')
- tap('Aplicações instaladas');find(pkg,True);find('Exportar relatório');snap('analysis');passed('Installed app analysis')
+ tap('Aplicações instaladas');tap('Pesquisar aplicações');sh('input','text','readroid');time.sleep(.6);sh('input','keyevent','KEYCODE_BACK');time.sleep(.7);find(pkg,True);find('Exportar relatório');snap('analysis');passed('Installed app analysis')
  tap('Manifesto');find('android.permission.INTERNET',part=True);passed('Manifest permissions')
- tap('Exportar relatório');path=find('Downloads/REA',part=True) if False else find('Downloads/ReaDroid_',part=True)
+ tap('Exportar relatório');path=find('Downloads/ReaDroid_',part=True)
  name=path.split('/')[-1]
  raw=adb('exec-out','cat','/sdcard/Download/'+name)
  report=json.loads(raw.split(b'\n',1)[1])
@@ -54,7 +54,19 @@ try:
  adb('push',apk,'/sdcard/Download/AlphaSample.apk')
  sh('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/AlphaSample.apk')
  time.sleep(2);tap('Importar APK');snap('picker')
- find('AlphaSample',True,True,True);find('Exportar relatório');passed('Android file picker imports APK')
+ def external_click(needles):
+  for n in ui().iter('node'):
+   if any(x.lower() in (n.get('text','')+' '+n.get('content-desc','')).lower() for x in needles):
+    a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
+    sh('input','tap',(a+c)//2,(b+d)//2);time.sleep(1);return True
+  return False
+ if not external_click(['AlphaSample']):
+  if not external_click(['Downloads']):
+   external_click(['Show roots','Navigate up','Open navigation drawer'])
+   external_click(['Downloads'])
+  snap('downloads')
+  find('AlphaSample',True,True,True)
+ find('Exportar relatório');passed('Android file picker imports APK')
  start();find(pkg);assert len([n for n in ui().iter('node') if n.get('text')==pkg])==1;passed('Duplicate import deduplicated')
  (out/'verified').write_text(hashlib.sha256(apk.read_bytes()).hexdigest())
 finally:
