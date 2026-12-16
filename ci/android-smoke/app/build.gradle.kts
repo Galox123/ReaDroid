@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "com.readroid.catalogplus"
+    namespace = "com.readroid.lumenreader"
     compileSdk = 35
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -13,7 +13,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    defaultConfig { applicationId = "com.readroid.catalogplus"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "1.0" }
+    defaultConfig { applicationId = "com.readroid.lumenreader"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "1.0" }
 }
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
