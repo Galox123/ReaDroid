@@ -66,3 +66,32 @@ class Inventory {
             .put("abis",JSONArray(names.filter{it.startsWith("lib/") && it.endsWith(".so")}.map{it.split('/')[1].take(32)}.distinct().take(20)))
     }
 }
+
+fun inspectModules(paths:List<String>):JSONObject{
+    val modules=JSONArray()
+    var budget=300000000L
+    var read=0
+    var missed=0
+    for(path in paths.take(32)){
+        try {
+            val file=java.io.File(path)
+            require(file.length() in 1..budget)
+            budget-=file.length()
+            ZipFile(file).use{zip->
+                require(zip.size()<=50000)
+                val names=zip.entries().asSequence().map{it.name}.toSet()
+                require("AndroidManifest.xml" in names)
+                val dex=names.count{it.matches(Regex("classes[0-9]*[.]dex"))}
+                val deep=Inventory().scan(zip,names)
+                val left=dex-deep.getInt("dexRead")
+                modules.put(JSONObject().put("module",file.name.take(128)).put("files",names.size)
+                    .put("resources",names.count{it.startsWith("res/") && !it.endsWith("/")})
+                    .put("native",names.count{it.startsWith("lib/") && it.endsWith(".so")})
+                    .put("dex",dex).put("deep",deep))
+                missed+=left
+                read++
+            }
+        }catch(_:Exception){continue}
+    }
+    return JSONObject().put("items",modules).put("read",read).put("unreadDex",missed).put("total",paths.size)
+}

@@ -53,6 +53,23 @@ try:
  a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')));sh('input','tap',(a+c)//2,(b+d)//2);time.sleep(.6)
  assert toggle().get('checked')=='false';start();tap('Definições');assert toggle().get('checked')=='false';snap('settings');passed('Light theme persisted')
  find('Fornecedor ·',True,True);tap('OpenAI');find('api.openai.com',part=True);snap('provider');passed('Switch to OpenAI profile')
+ def field(index,txt):
+  n=[n for n in ui().iter("node") if n.get("class")=="android.widget.EditText"][index]
+  a,b,c,d=map(int,re.findall(r'\d+',n.get("bounds")))
+  sh("input","tap",(a+c)//2,(b+d)//2);time.sleep(.8)
+  sh("input","text",txt);time.sleep(.4);sh("input","keyevent","KEYCODE_BACK");time.sleep(.7)
+ def down():
+  sh("input","swipe",520,1420,520,510,450);time.sleep(1)
+ down()
+ field(0,"samplemodel");down();field(-1,"synthetic123456");down()
+ tap("Guardar e ativar");find("Perfil ativo",part=True)
+ prefs=sh("run-as",pkg,"cat","shared_prefs/settings.xml")
+ assert "secret.OpenAI" in prefs and "synthetic123456" not in prefs and "secret.NVIDIA" not in prefs
+ start();tap("Definições");find("Ativo · OpenAI");down();find("Testar ligação");snap("encrypted")
+ passed("Synthetic token encrypted, profile persists, test button available")
+ tap("Remover chave");tap("Remover");find("Chave removida",part=True)
+ assert "secret.OpenAI" not in sh("run-as",pkg,"cat","shared_prefs/settings.xml")
+ passed("Remove saved key")
  tap('Início');find('Importar APK');snap('projects')
  adb('push',apk,'/sdcard/Download/AlphaSample.apk')
  sh('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/AlphaSample.apk')

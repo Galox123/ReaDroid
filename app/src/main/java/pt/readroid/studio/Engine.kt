@@ -76,9 +76,10 @@ class Engine(val ctx: Context) {
             val title=info?.loadLabel(pm)?.toString() ?: runCatching {
                 val ai=requireNotNull(meta.applicationInfo);ai.sourceDir=tmp.path;ai.publicSourceDir=tmp.path;ai.loadLabel(pm).toString()
             }.getOrDefault(id)
+            val modules=inspectModules(info?.splitSourceDirs?.toList().orEmpty())
             val old=path(hash).takeIf { it.isFile }?.let { JSONObject(it.readText()) }
             val report=JSONObject().put("name",title.take(100)).put("package",id).put("version",meta.versionName ?: "?")
-                .put("deep",deep).put("splits",info?.splitSourceDirs?.size ?: 0).put("targetSdk",meta.applicationInfo?.targetSdkVersion ?: 0).put("minSdk",meta.applicationInfo?.minSdkVersion ?: 0)
+                .put("modules",modules).put("deep",deep).put("splits",info?.splitSourceDirs?.size ?: 0).put("targetSdk",meta.applicationInfo?.targetSdkVersion ?: 0).put("minSdk",meta.applicationInfo?.minSdkVersion ?: 0)
                 .put("sha256",hash).put("size",size).put("dex",dex).put("files",names.size)
                 .put("layouts",names.count { it.startsWith("res/layout") && it.endsWith(".xml") })
                 .put("resources",names.count { it.startsWith("res/") && !it.endsWith("/") })
@@ -87,7 +88,11 @@ class Engine(val ctx: Context) {
                 .put("activities",JSONArray(meta.activities.orEmpty().map { it.name }))
                 .put("services",meta.services.orEmpty().size).put("receivers",meta.receivers.orEmpty().size)
                 .put("providers",meta.providers.orEmpty().size)
-                .put("scope",if(info?.splitSourceDirs?.isNotEmpty()==true) "Análise parcial · apenas APK base" else "Análise estática de um APK")
+                .put("scope",when{
+                    modules.getInt("read")<modules.getInt("total") || modules.getInt("unreadDex")>0 || deep.getInt("dexRead")<dex -> "Índice parcial · vê a cobertura em Motor"
+                    modules.getInt("total")>0 -> "APK base + "+modules.getInt("read")+" módulos · ver Motor"
+                    else -> "Análise estática de um APK"
+                })
                 .put("notes",old?.optString("notes") ?: "").put("ai",old?.optString("ai") ?: "")
             for(k in listOf("partial","author","reason")) if(old?.has(k)==true)report.put(k,old.get(k))
             save(report)
@@ -142,6 +147,12 @@ class Engine(val ctx: Context) {
     fun brief(j:JSONObject) = JSONObject().apply {
         for(k in listOf("dex","files","layouts","resources","native","services","receivers","providers","targetSdk","minSdk","splits")) put(k,j.optInt(k))
         for(k in listOf("activities","permissions")) put(k,j.getJSONArray(k).length())
+        j.optJSONObject("modules")?.let{ mod->
+            put("modulesRead",mod.getInt("read"))
+            val items=mod.getJSONArray("items")
+            for(k in listOf("native","resources","dex"))put("split_"+k,(0 until items.length()).sumOf{items.getJSONObject(it).getInt(k)})
+            put("moduleDexSkipped",mod.getInt("unreadDex"))
+        }
         j.optJSONObject("deep")?.let { d->
             for(k in listOf("classes","methodIds","dexRead","frameworks"))put(k,d.opt(k))
             put("possibleScreens",d.getJSONArray("candidates").length())
@@ -151,7 +162,7 @@ class Engine(val ctx: Context) {
         val p=provider
         val dest=endpoint(p)
         validateEndpoint(dest)
-        val saved=Base64.decode(requireNotNull(prefs.getString("secret.$p")),Base64.NO_WRAP)
+        val saved=Base64.decode(requireNotNull(prefs.getString("secret.$p",null)),Base64.NO_WRAP)
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,saved,0,12))
         cipher.updateAAD((p+"|"+dest).toByteArray())

@@ -160,7 +160,7 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
                         var query by remember { mutableStateOf("") }
                         LazyColumn(Modifier.fillMaxSize(),contentPadding=padding,verticalArrangement=Arrangement.spacedBy(10.dp)){
                             item {OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),label={Text("Pesquisar aplicações")},singleLine=true)}
-                            item { Small("Analisa apenas aplicações autorizadas. Em instalações divididas, só é analisado o APK base.") }
+                            item { Small("Analisa apenas aplicações autorizadas. Os módulos acessíveis são lidos separadamente.") }
                             items(v.apps.filter { (it.first+it.second).contains(query,true) }){ (name,id)-> Item(name,id){v.inspect(pkg=id)} }
                         }
                     }
@@ -199,6 +199,7 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
         when(tab){
             "Resumo"->{
                 Panel {
+                    if(j.optInt("splits")>0)Small("Resumo do APK base · módulos no Motor")
                     val fields=listOf("Tamanho" to ("%.2f MB".format(j.getLong("size")/1000000.0)),"Ficheiros DEX" to j.getString("dex"),"Recursos" to j.getString("resources"),"Layouts XML" to j.getString("layouts"),"Bibliotecas nativas" to j.getString("native"),"Atividades" to j.getJSONArray("activities").length().toString(),"Permissões" to j.getJSONArray("permissions").length().toString())
                     fields.forEach { (k,value)->Row{Small(k);Spacer(Modifier.weight(1f));Text(value,fontWeight=FontWeight.Bold)}}
                 }
@@ -251,6 +252,18 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
         Text("Classes · "+d.optInt("classes")+"   /   Métodos referenciados · "+d.optInt("methodIds"))
         Small("DEX lidos · "+d.optInt("dexRead")+" de "+j.optInt("dex")+"\nSDK mínimo "+j.optInt("minSdk")+" · alvo "+j.optInt("targetSdk")+" · módulos adicionais detetados "+j.optInt("splits"))
         Small("Análise estática do APK base. Os nomes são indícios e podem incluir bibliotecas. Contagens de métodos por DEX podem repetir referências.")
+    }
+    val mod=j.optJSONObject("modules")
+    if(mod!=null && mod.optInt("total")>0)Panel{
+        Title("Módulos adicionais")
+        Small("Lidos "+mod.optInt("read")+" de "+mod.optInt("total")+" · DEX ignorados nos módulos "+mod.optInt("unreadDex"))
+        val items=mod.getJSONArray("items")
+        for(i in 0 until items.length()){
+            val m=items.getJSONObject(i)
+            val index=m.getJSONObject("deep")
+            Text(m.getString("module"))
+            Small("Recursos "+m.optInt("resources")+" · bibliotecas "+m.optInt("native")+" · classes "+index.optInt("classes")+" · DEX "+index.optInt("dexRead")+"/"+m.optInt("dex"))
+        }
     }
     var q by remember{mutableStateOf("")}
     OutlinedTextField(q,{q=it},Modifier.fillMaxWidth(),label={Text("Filtrar índice")},singleLine=true)
