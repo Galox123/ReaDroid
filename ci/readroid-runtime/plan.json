@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "package": "com.readroid.catalogpilot",
+  "activity": "com.readroid.catalogpilot.MainActivity",
+  "steps": [
+    {
+      "action": "launch",
+      "name": "Abrir aplicação"
+    },
+    {
+      "action": "assert_app",
+      "name": "Confirmar aplicação visível"
+    },
+    {
+      "action": "assert_absent",
+      "name": "Confirmar ausência inicial",
+      "selector": {
+        "text": "Livro teste 9895a2"
+      }
+    },
+    {
+      "action": "tap",
+      "name": "Focar campo de introdução",
+      "selector": {
+        "description": "Novo título"
+      }
+    },
+    {
+      "action": "type",
+      "name": "Introduzir valor de teste",
+      "text": "Livro teste 9895a2"
+    },
+    {
+      "action": "tap",
+      "name": "Guardar",
+      "selector": {
+        "text": "Guardar título"
+      }
+    },
+    {
+      "action": "assert",
+      "name": "Confirmar valor guardado",
+      "selector": {
+        "text": "Livro teste 9895a2"
+      }
+    },
+    {
+      "action": "restart",
+      "name": "Encerrar e reabrir"
+    },
+    {
+      "action": "assert",
+      "name": "Confirmar persistência",
+      "selector": {
+        "text": "Livro teste 9895a2"
+      }
+    }
+  ]
+}
