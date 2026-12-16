@@ -1,0 +1,63 @@
+import os,subprocess,re,time,json,hashlib,xml.etree.ElementTree as ET
+from pathlib import Path
+out=Path('proof');out.mkdir(exist_ok=True)
+apk=Path('app/build/outputs/apk/debug/app-debug.apk')
+pkg='pt.readroid.studio'
+def adb(*args):return subprocess.check_output(['adb',*map(str,args)],timeout=60)
+def sh(*args):return adb('shell',*args).decode().strip()
+def start():
+ sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(1)
+def snap(name):
+ (out/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
+def ui():
+ sh('uiautomator','dump','/sdcard/rea.xml')
+ return ET.fromstring(adb('exec-out','cat','/sdcard/rea.xml'))
+def find(s,click=False,part=False,external=False):
+ for _ in range(5):
+  tree=ui()
+  for n in tree.iter('node'):
+   t=n.get('text','')
+   if (s in t if part else t==s) and (external or n.get('package')==pkg):
+    if click:
+     a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
+     sh('input','tap',(a+c)//2,(b+d)//2);time.sleep(.6)
+    return t
+  time.sleep(.5)
+ raise Exception('Missing '+s+' '+str([x.get('text') for x in tree.iter('node') if x.get('text')])[:700])
+def tap(s):find(s,True)
+def passed(msg):
+ print('PASS',msg,flush=True)
+ with (out/'checks.txt').open('a') as f:f.write(msg+'\n')
+try:
+ assert sh('getprop','ro.kernel.qemu')=='1'
+ adb('install','-r',apk)
+ sh('pm','clear',pkg)
+ sh('logcat','-b','crash','-c')
+ start();find('Importar APK');snap('home');passed('Standalone launch')
+ tap('Aplicações instaladas');find(pkg,True);find('Exportar relatório');snap('analysis');passed('Installed app analysis')
+ tap('Manifesto');find('android.permission.INTERNET',part=True);passed('Manifest permissions')
+ tap('Exportar relatório');path=find('Downloads/REA',part=True) if False else find('Downloads/ReaDroid_',part=True)
+ name=path.split('/')[-1]
+ raw=adb('exec-out','cat','/sdcard/Download/'+name)
+ report=json.loads(raw.split(b'\n',1)[1])
+ assert report['sha256']==hashlib.sha256(apk.read_bytes()).hexdigest() and report['package']==pkg and report['dex']>0
+ (out/'report.txt').write_bytes(raw)
+ passed('Exported report verified against original APK SHA256')
+ start();find(pkg);tap('Projetos');find(pkg);passed('Project survives process restart')
+ tap('Definições');find('Tema escuro')
+ def toggle():
+  return next(n for n in ui().iter('node') if n.get('package')==pkg and n.get('checkable')=='true')
+ n=toggle();assert n.get('checked')=='true'
+ a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')));sh('input','tap',(a+c)//2,(b+d)//2);time.sleep(.6)
+ assert toggle().get('checked')=='false';start();tap('Definições');assert toggle().get('checked')=='false';snap('settings');passed('Light theme persisted')
+ tap('Início');find('Importar APK');snap('projects')
+ adb('push',apk,'/sdcard/Download/AlphaSample.apk')
+ sh('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/AlphaSample.apk')
+ time.sleep(2);tap('Importar APK');snap('picker')
+ find('AlphaSample',True,True,True);find('Exportar relatório');passed('Android file picker imports APK')
+ start();find(pkg);assert len([n for n in ui().iter('node') if n.get('text')==pkg])==1;passed('Duplicate import deduplicated')
+ (out/'verified').write_text(hashlib.sha256(apk.read_bytes()).hexdigest())
+finally:
+ snap('last')
+ (out/'last.xml').write_bytes(ET.tostring(ui()))
+ (out/'crash.txt').write_text(sh('logcat','-b','crash','-d','-t','80'))
