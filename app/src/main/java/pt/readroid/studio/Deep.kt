@@ -9,6 +9,7 @@ class Inventory {
     private val screens=linkedSetOf<String>()
     private val tech=linkedSetOf<String>()
     private val prefixes=mapOf("androidx.compose." to "Compose","androidx.room." to "Room","androidx.navigation." to "Navigation","retrofit2." to "Retrofit","okhttp3." to "OkHttp","kotlinx.coroutines." to "Coroutines","com.facebook.react." to "React Native","io.flutter." to "Flutter","cafe.adriel.voyager." to "Voyager","com.unity3d." to "Unity","com.getcapacitor." to "Capacitor","androidx.datastore." to "DataStore")
+    private val parents=JSONArray()
     private var count=0
     private var methods=0
     private fun parse(data:ByteArray){
@@ -24,8 +25,8 @@ class Inventory {
         val nm=table(88,8).first
         require(nc+count<=180000)
         val names=ArrayList<String>()
-        repeat(nc){ i->
-            val t=b.getInt(classes+i*32);require(t in 0 until nt)
+        fun descriptor(t:Int):String{
+            require(t in 0 until nt)
             val s=b.getInt(types+t*4);require(s in 0 until ns)
             var p=b.getInt(strings+s*4);require(p in data.indices)
             var skip=0
@@ -33,8 +34,19 @@ class Inventory {
             val start=p
             while(p<data.size && p-start<320 && data[p].toInt()!=0)p++
             if(p<data.size && data[p].toInt()==0 && p-start>2 && data[start].toInt()==76)
-                names.add(String(data,start+1,p-start-2,Charsets.UTF_8).replace('/','.'))
+                return String(data,start+1,p-start-2,Charsets.UTF_8).replace('/','.')
+            return ""
         }
+        val pending=mutableListOf<String>()
+        repeat(nc){i->
+            val name=descriptor(b.getInt(classes+i*32))
+            if(name.isNotEmpty())names.add(name)
+            val parent=b.getInt(classes+i*32+8)
+            if(parent>=0 && pending.size<120 && !name.startsWith("androidx.") && listOf("Activity","Fragment","Screen","Tab").any{name.endsWith(it)}) {
+                pending.add(name+" → "+descriptor(parent))
+            }
+        }
+        pending.forEach{if(parents.length()<120)parents.put(it)}
         methods+=nm;count+=nc
         for(name in names){
             val g=name.substringBeforeLast('.',"(raiz)").split('.').take(3).joinToString(".").take(100)
@@ -60,7 +72,7 @@ class Inventory {
                 parse(data);read++
             }catch(_:Exception){continue}
         }
-        return JSONObject().put("classes",count).put("methodIds",methods).put("dexRead",read)
+        return JSONObject().put("parents",parents).put("classes",count).put("methodIds",methods).put("dexRead",read)
             .put("frameworks",JSONArray(tech.toList())).put("candidates",JSONArray(screens.toList()))
             .put("packages",JSONArray(groups.entries.sortedByDescending{it.value}.take(25).map{it.key+" · "+it.value}))
             .put("abis",JSONArray(names.filter{it.startsWith("lib/") && it.endsWith(".so")}.map{it.split('/')[1].take(32)}.distinct().take(20)))

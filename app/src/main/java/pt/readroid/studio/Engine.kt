@@ -76,10 +76,15 @@ class Engine(val ctx: Context) {
             val title=info?.loadLabel(pm)?.toString() ?: runCatching {
                 val ai=requireNotNull(meta.applicationInfo);ai.sourceDir=tmp.path;ai.publicSourceDir=tmp.path;ai.loadLabel(pm).toString()
             }.getOrDefault(id)
+            val views=runCatching {
+                val ai=requireNotNull(meta.applicationInfo)
+                ai.sourceDir=tmp.path;ai.publicSourceDir=tmp.path
+                readViews(pm.getResourcesForApplication(ai),id,names)
+            }.getOrDefault(JSONArray())
             val modules=inspectModules(info?.splitSourceDirs?.toList().orEmpty())
             val old=path(hash).takeIf { it.isFile }?.let { JSONObject(it.readText()) }
             val report=JSONObject().put("name",title.take(100)).put("package",id).put("version",meta.versionName ?: "?")
-                .put("modules",modules).put("deep",deep).put("splits",info?.splitSourceDirs?.size ?: 0).put("targetSdk",meta.applicationInfo?.targetSdkVersion ?: 0).put("minSdk",meta.applicationInfo?.minSdkVersion ?: 0)
+                .put("views",views).put("installed",pkg!=null).put("modules",modules).put("deep",deep).put("splits",info?.splitSourceDirs?.size ?: 0).put("targetSdk",meta.applicationInfo?.targetSdkVersion ?: 0).put("minSdk",meta.applicationInfo?.minSdkVersion ?: 0)
                 .put("sha256",hash).put("size",size).put("dex",dex).put("files",names.size)
                 .put("layouts",names.count { it.startsWith("res/layout") && it.endsWith(".xml") })
                 .put("resources",names.count { it.startsWith("res/") && !it.endsWith("/") })
@@ -95,6 +100,7 @@ class Engine(val ctx: Context) {
                 })
                 .put("notes",old?.optString("notes") ?: "").put("ai",old?.optString("ai") ?: "")
             for(k in listOf("partial","author","reason")) if(old?.has(k)==true)report.put(k,old.get(k))
+            report.put("facts",facts(report))
             save(report)
             return report
         } finally { tmp.delete() }
@@ -173,7 +179,7 @@ class Engine(val ctx: Context) {
             con.requestMethod="POST";con.doOutput=true
             con.setRequestProperty("Authorization","Bearer "+secret)
             con.setRequestProperty("Content-Type","application/json")
-            val msg=if(j==null)"Reply with OK." else "Em português europeu, resume em até 300 palavras a estrutura do APK, a cobertura parcial, tecnologias presentes, limitações e três testes funcionais. Distingue hipóteses de factos. Classes candidatas não provam ecrãs. "+brief(j)
+            val msg=if(j==null)"Reply with OK." else "Seleciona os testes mais úteis para validar uma reconstrução independente. Responde apenas com um objeto JSON com a chave tests e uma lista de 1 a 5 identificadores válidos. Sem texto adicional. Opções "+JSONObject(checks(j)).toString()+" Dados "+brief(j)
             val payload=requestBody(p,model(p),msg,if(more)j?.optString("ai").orEmpty().takeLast(3000) else "",j==null)
             con.outputStream.use { it.write(payload.toString().toByteArray()) }
             val code=con.responseCode
@@ -188,7 +194,8 @@ class Engine(val ctx: Context) {
                 while(true){val n=r.read(buf);if(n<0)break;check(out.length+n<=2000000){"Resposta demasiado grande."};out.append(buf,0,n)}
                 out.toString()
             }
-            return parseAnswer(text.replace(secret,"[ocultado]"))
+            val answer=parseAnswer(text.replace(secret,"[ocultado]"))
+            return if(j==null)answer else verifiedPlan(j,answer)
         }finally { con.disconnect() }
     }
 }

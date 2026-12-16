@@ -124,7 +124,7 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
                 if(!isRoot) TextButton(onClick=back){ Text("‹ Voltar") }
                 else Image(painterResource(R.drawable.mark),null,Modifier.size(35.dp))
                 Text(if(isRoot)"ReaDroid" else page,fontWeight=FontWeight.Bold,fontSize=22.sp,letterSpacing=(-0.7).sp,modifier=Modifier.weight(1f))
-                if(isRoot)Text("4.0  A02",color=colors.primary,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                if(isRoot)Text("4.0  A03",color=colors.primary,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
             }
             if(v.message.isNotEmpty())Row(Modifier.fillMaxWidth().background(colors.surfaceVariant).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
                 Text(v.message,Modifier.weight(1f),fontSize=14.sp); TextButton(onClick={v.message=""}){Text("OK")}
@@ -138,8 +138,8 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
                             if(page=="Início"){
                                 item {
                                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xff3446bb),Color(0xff6452da),Color(0xff5237a9)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                                        Text("Analisar aplicação",fontSize=27.sp,fontWeight=FontWeight.Bold,letterSpacing=(-0.8).sp,color=Color.White)
-                                        Text("Explora o manifesto, os recursos e as permissões no teu dispositivo.",fontSize=15.sp,color=Color(0xffe4e6ff),lineHeight=21.sp)
+                                        Text("Copiar aplicação",fontSize=27.sp,fontWeight=FontWeight.Bold,letterSpacing=(-0.8).sp,color=Color.White)
+                                        Text("Escolhe a aplicação e abre Copiar para guardar o original ou criar um projeto editável.",fontSize=15.sp,color=Color(0xffe4e6ff),lineHeight=21.sp)
                                         Button(onClick={ picker.launch(arrayOf("*/*")) },modifier=Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Color(0xff343da4))){Text("Importar APK",fontWeight=FontWeight.Bold)}
                                     }
                                 }
@@ -185,7 +185,7 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
 @Composable fun Details(v:Workspace,j:JSONObject){
     var confirm by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf(j.optString("notes")) }
-    var tab by remember {mutableStateOf("Resumo")}
+    var tab by remember {mutableStateOf("Copiar")}
     val scroll=rememberScrollState()
     LaunchedEffect(tab){scroll.scrollTo(0)}
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -194,9 +194,10 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
         Text(j.getString("scope"),color=colors.primary,fontWeight=FontWeight.SemiBold)
         Action("Exportar relatório"){v.run("A verificar a cópia",{v.engine.export(j)}){v.message=it}}
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
-            listOf("Resumo","Motor","Manifesto","IA","Notas").forEach { s-> Text(s,Modifier.clip(RoundedCornerShape(12.dp)).background(if(tab==s)colors.surfaceVariant else Color.Transparent).clickable{tab=s}.padding(horizontal=8.dp,vertical=14.dp),color=if(tab==s)colors.primary else colors.onSurfaceVariant,fontSize=14.sp) }
+            listOf("Copiar","Motor","Manifesto","IA","Resumo","Notas").forEach { s-> Text(s,Modifier.clip(RoundedCornerShape(12.dp)).background(if(tab==s)colors.surfaceVariant else Color.Transparent).clickable{tab=s}.padding(horizontal=8.dp,vertical=14.dp),color=if(tab==s)colors.primary else colors.onSurfaceVariant,fontSize=14.sp) }
         }
         when(tab){
+            "Copiar"->CopyPanel(v,j)
             "Resumo"->{
                 Panel {
                     if(j.optInt("splits")>0)Small("Resumo do APK base · módulos no Motor")
@@ -218,12 +219,14 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
             "IA"->Panel{
                 Title(v.active)
                 Small(v.engine.model(v.active))
+                Small("Os factos vêm do APK. A IA apenas ordena testes permitidos.")
                 Small("Envia contagens e tecnologias detetadas. O APK, os nomes das classes e as notas ficam locais.")
                 if(v.configured){
                     if(j.optBoolean("partial") && j.optString("author")==v.active+" · "+v.engine.model(v.active) && j.optString("ai").length<64000 && j.optString("reason")!="content_filter")
                         Action("Continuar resposta"){confirm="more"}
                     Action("Rever envio"){confirm="ai"}
                 } else Action("Configurar IA"){v.go("Definições")}
+                if(j.optString("ai").isBlank())Small(facts(j))
                 if(j.optString("ai").isNotBlank()){
                     Small(j.optString("author")+" · "+if(j.optBoolean("partial"))"Parcial · "+j.optString("reason") else "Guardada")
                     androidx.compose.foundation.text.selection.SelectionContainer {Text(j.getString("ai"))}
@@ -267,7 +270,7 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
     }
     var q by remember{mutableStateOf("")}
     OutlinedTextField(q,{q=it},Modifier.fillMaxWidth(),label={Text("Filtrar índice")},singleLine=true)
-    for((k,label) in listOf("frameworks" to "Tecnologias presentes","candidates" to "Possíveis ecrãs · até 120","packages" to "Pacotes por classes · top 25","abis" to "Arquiteturas nativas")){
+    for((k,label) in listOf("frameworks" to "Tecnologias presentes","parents" to "Classes e superclasses","candidates" to "Possíveis ecrãs · até 120","packages" to "Pacotes por classes · top 25","abis" to "Arquiteturas nativas")){
         val a=d.getJSONArray(k)
         val rows=(0 until a.length()).map{a.getString(it)}.filter{it.contains(q,true)}
         Panel{Text(label,fontWeight=FontWeight.Bold);Small(rows.joinToString("\n\n").ifBlank{"Sem resultados."})}
@@ -318,4 +321,22 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
         e.prefs.edit().remove("secret.$p").apply();token="";remove=false
         v.configured=e.has(v.active);v.message="Chave removida · "+p
     }){Text("Remover")}})
+}
+@Composable fun CopyPanel(v:Workspace,j:JSONObject){
+    fun copy(uri:Uri?){
+        v.run("A copiar e verificar a integridade",{v.engine.backup(j,uri)}){v.message=it}
+    }
+    val pick=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){if(it!=null)copy(it)}
+    val installed=j.optBoolean("installed")
+    val split=j.optInt("splits")>0
+    Panel{
+        Action(if(split)"Copiar com módulos" else "Copiar APK"){if(installed)copy(null)else pick.launch(arrayOf("*/*"))}
+        Small(if(split)"ZIP com base e módulos. Não é um APK único." else "Ficheiro original, com a mesma assinatura. Não cria outra instalação.")
+        Small((if(installed)"" else "Volta a selecionar o APK para confirmar a origem. ")+"Sem dados pessoais da instalação. Usa apenas com autorização.")
+    }
+    Panel{
+        Action("Gerar projeto ZIP"){v.run("A criar projeto Android",{v.engine.project(j)}){v.message=it}}
+        Small("Layouts com controlos recuperados · "+j.getJSONArray("views").length())
+        Small("Pré-visualização editável. Pode incluir layouts de bibliotecas. Navegação, lógica e interfaces Compose por reconstruir.")
+    }
 }

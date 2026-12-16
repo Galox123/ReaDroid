@@ -25,7 +25,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug testDebugUnitTest
+        run: gradle assembleDebug testDebugUnitTest
       - name: Save compiled package
         uses: actions/upload-artifact@v4
         with:

@@ -2,7 +2,7 @@ import os,subprocess,re,time,json,hashlib,xml.etree.ElementTree as ET
 from pathlib import Path
 out=Path('proof');out.mkdir(exist_ok=True)
 apk=Path('app/build/outputs/apk/debug/app-debug.apk')
-pkg='pt.readroid.studio.next'
+pkg='pt.readroid.studio.a03'
 def adb(*args):return subprocess.check_output(['adb',*map(str,args)],timeout=60)
 def sh(*args):return adb('shell',*args).decode().strip()
 def start():
@@ -35,6 +35,14 @@ try:
  sh('logcat','-b','crash','-c')
  start();find('Importar APK');snap('home');passed('Standalone launch')
  tap('Aplicações instaladas');tap('Pesquisar aplicações');sh('input','text','readroid');time.sleep(.6);sh('input','keyevent','KEYCODE_BACK');time.sleep(.7);find(pkg,True);find('Exportar relatório');snap('analysis');passed('Installed app analysis')
+ tap("Copiar APK");filename=find("Downloads/Copia_",part=True).split("/")[-1]
+ assert adb("exec-out","cat","/sdcard/Download/"+filename)==apk.read_bytes()
+ passed("Byte-identical APK copy in Downloads")
+ tap("OK");sh("input","swipe",520,1530,520,720,450);time.sleep(.8)
+ tap("Gerar projeto ZIP");filename=find("Downloads/Projeto_",part=True).split("/")[-1]
+ adb("pull","/sdcard/Download/"+filename,out/"project.zip")
+ passed("Project ZIP exported")
+ start();find(pkg,True);find("Exportar relatório")
  tap('Motor');find('Índice DEX');snap('motor');passed('DEX index opens')
  tap('Manifesto');find('android.permission.INTERNET',part=True);passed('Manifest permissions')
  tap('Exportar relatório');path=find('Downloads/ReaDroid_',part=True)
@@ -88,6 +96,23 @@ try:
   find('AlphaSample',True,True,True)
  find('Exportar relatório');passed('Android file picker imports APK')
  start();find(pkg);assert len([n for n in ui().iter('node') if n.get('text')==pkg])==1;passed('Duplicate import deduplicated')
+ import zipfile
+ with zipfile.ZipFile(out/"project.zip") as z:
+  spec=json.loads(z.read("app/src/main/assets/screens.json"))
+  assert spec["sourceSHA256"]==report["sha256"]
+  assert any(v["layout"]=="activity_demo" for v in spec["views"])
+  z.extractall("preview")
+ subprocess.run(["gradle","-p","preview","assembleDebug"],check=True,timeout=240)
+ preview="pt.readroid.preview.p"+report["sha256"][:12]
+ adb("install","-r","preview/app/build/outputs/apk/debug/app-debug.apk")
+ sh("am","start","-W","-n",preview+"/.MainActivity")
+ time.sleep(1)
+ find("activity_demo",True,False,True)
+ find("Amostra de reconstrução",False,False,True)
+ find("Guardar preferência",True,False,True)
+ snap("preview")
+ assert any(n.get("checked")=="true" and n.get("package")==preview for n in ui().iter("node"))
+ passed("Generated Android project builds, launches, recovers XML controls and toggles checkbox")
  (out/'verified').write_text(hashlib.sha256(apk.read_bytes()).hexdigest())
 finally:
  snap('last')
