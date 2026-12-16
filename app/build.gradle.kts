@@ -14,7 +14,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    defaultConfig { applicationId = "pt.readroid.studio.a03"; minSdk = 29; targetSdk = 35; versionCode = 3; versionName = "4.0-alpha03" }
+    defaultConfig { applicationId = "pt.readroid.studio.a04"; minSdk = 29; targetSdk = 35; versionCode = 4; versionName = "4.0-alpha04" }
 }
 dependencies {
     testImplementation("junit:junit:4.13.2")

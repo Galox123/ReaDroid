@@ -2,7 +2,7 @@ import os,subprocess,re,time,json,hashlib,xml.etree.ElementTree as ET
 from pathlib import Path
 out=Path('proof');out.mkdir(exist_ok=True)
 apk=Path('app/build/outputs/apk/debug/app-debug.apk')
-pkg='pt.readroid.studio.a03'
+pkg='pt.readroid.studio.a04'
 def adb(*args):return subprocess.check_output(['adb',*map(str,args)],timeout=60)
 def sh(*args):return adb('shell',*args).decode().strip()
 def start():
@@ -35,6 +35,24 @@ try:
  sh('logcat','-b','crash','-c')
  start();find('Importar APK');snap('home');passed('Standalone launch')
  tap('Aplicações instaladas');tap('Pesquisar aplicações');sh('input','text','readroid');time.sleep(.6);sh('input','keyevent','KEYCODE_BACK');time.sleep(.7);find(pkg,True);find('Exportar relatório');snap('analysis');passed('Installed app analysis')
+ tap("Rever e criar APK");tap("Criar APK")
+ filename=find("Downloads/Editado_",part=True).split("/")[-1]
+ adb("pull","/sdcard/Download/"+filename,"edited.apk")
+ import zipfile
+ with zipfile.ZipFile(apk) as original,zipfile.ZipFile("edited.apk") as edited:
+  dex=[n for n in original.namelist() if n.endswith(".dex")]
+  assert dex and all(original.read(n)==edited.read(n) for n in dex)
+ (out/"signature.txt").write_bytes(subprocess.check_output([os.environ["ANDROID_HOME"]+"/build-tools/35.0.0/apksigner","verify","--min-sdk-version","29","--verbose","edited.apk"]))
+ passed("Independent apksigner verification and byte-identical DEX")
+ assert "Success" in adb("install","edited.apk").decode()
+ clone=pkg+".rdcopy"
+ sh("am","start","-W","-n",clone+"/pt.readroid.studio.MainActivity");time.sleep(2)
+ assert any(n.get("package")==clone and n.get("text")=="Importar APK" for n in ui().iter("node"))
+ snap("clone")
+ find("Definições",True,False,True)
+ assert any(n.get("package")==clone and n.get("text")=="Tema escuro" for n in ui().iter("node"))
+ passed("Variant installed alongside original, launched and opened Settings")
+ start();find(pkg,True);tap("Copiar")
  tap("Copiar APK");filename=find("Downloads/Copia_",part=True).split("/")[-1]
  assert adb("exec-out","cat","/sdcard/Download/"+filename)==apk.read_bytes()
  passed("Byte-identical APK copy in Downloads")

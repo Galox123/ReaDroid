@@ -164,7 +164,7 @@ class Engine(val ctx: Context) {
             put("possibleScreens",d.getJSONArray("candidates").length())
         }
     }.toString()
-    fun ask(j:JSONObject?=null,more:Boolean=false):Answer {
+    fun ask(j:JSONObject?=null,more:Boolean=false,instruction:String?=null):Answer {
         val p=provider
         val dest=endpoint(p)
         validateEndpoint(dest)
@@ -179,7 +179,7 @@ class Engine(val ctx: Context) {
             con.requestMethod="POST";con.doOutput=true
             con.setRequestProperty("Authorization","Bearer "+secret)
             con.setRequestProperty("Content-Type","application/json")
-            val msg=if(j==null)"Reply with OK." else "Seleciona os testes mais úteis para validar uma reconstrução independente. Responde apenas com um objeto JSON com a chave tests e uma lista de 1 a 5 identificadores válidos. Sem texto adicional. Opções "+JSONObject(checks(j)).toString()+" Dados "+brief(j)
+            val msg=if(instruction!=null)"És editor de recursos Android. Só podes mudar o nome da aplicação (label) e opcionalmente substituir uma única cadeia literal de resources.arsc (from e to). Devolve exclusivamente JSON com label, from, to. Para só mudar o nome usa strings vazias em from e to. Não inventes texto original. Para pedidos fora deste âmbito responde com {}. Pedido: "+instruction else if(j==null)"Reply with OK." else "Seleciona os testes mais úteis para validar uma reconstrução independente. Responde apenas com um objeto JSON com a chave tests e uma lista de 1 a 5 identificadores válidos. Sem texto adicional. Opções "+JSONObject(checks(j)).toString()+" Dados "+brief(j)
             val payload=requestBody(p,model(p),msg,if(more)j?.optString("ai").orEmpty().takeLast(3000) else "",j==null)
             con.outputStream.use { it.write(payload.toString().toByteArray()) }
             val code=con.responseCode

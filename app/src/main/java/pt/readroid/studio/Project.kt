@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
     public void onBackPressed(){if(page>=0)render(-1);else super.onBackPressed();}
 }"""
     return mapOf(
-        "settings.gradle" to "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\nrootProject.name='ReaDroidPreview'\ninclude ':app'\n",
+        "settings.gradle" to "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositories { google(); mavenCentral() } }\nrootProject.name='ReaDroidPreview'\ninclude ':app'\n",
         "app/build.gradle" to """plugins { id 'com.android.application' version '8.9.1' }
 android {
  namespace '$pkg'

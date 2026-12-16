@@ -8,7 +8,7 @@ import java.security.MessageDigest
 import java.util.zip.*
 import org.json.*
 
-private fun transfer(input:InputStream,out:OutputStream?,limit:Long):String{
+fun transfer(input:InputStream,out:OutputStream?,limit:Long):String{
     val md=MessageDigest.getInstance("SHA-256")
     val buf=ByteArray(65536)
     var size=0L
@@ -23,7 +23,7 @@ private fun transfer(input:InputStream,out:OutputStream?,limit:Long):String{
     return md.digest().joinToString(""){"%02x".format(it)}
 }
 
-private fun Engine.publish(name:String,mime:String,f:File):String{
+fun Engine.publish(name:String,mime:String,f:File):String{
     val r=ctx.contentResolver
     val values=ContentValues().apply{
         put("_display_name",name)
