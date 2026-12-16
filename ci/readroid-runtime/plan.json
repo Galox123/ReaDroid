@@ -2,216 +2,227 @@
   "version": 1,
   "package": "com.readroid.catalogplus",
   "activity": "com.readroid.catalogplus.MainActivity",
-  "steps": [
+  "goal": "Validar navegação, estado persistente, tema escuro real e persistência de preferências na aplicação de laboratório independente",
+  "evidence": {},
+  "gaps": [],
+  "requirements": [
     {
-      "action": "launch",
-      "name": "Abrir aplicação"
+      "id": "R01",
+      "description": "Navegar entre painel e preferências",
+      "kind": "navigation",
+      "evidence": []
     },
     {
-      "action": "assert_app",
-      "name": "Confirmar aplicação visível"
+      "id": "R02",
+      "description": "Incrementar contagem e preservar valor após reiniciar",
+      "kind": "persistence",
+      "evidence": []
     },
     {
-      "action": "assert_absent",
-      "name": "Confirmar ausência do primeiro registo",
-      "selector": {
-        "text": "Livro teste A 496464"
+      "id": "R03",
+      "description": "Alterar tema escuro, confirmar mudança real de luminosidade e preservar após reiniciar",
+      "kind": "appearance",
+      "evidence": []
+    }
+  ],
+  "cases": [
+    {
+      "id": "R01",
+      "plan": {
+        "version": 1,
+        "package": "com.readroid.catalogplus",
+        "activity": "com.readroid.catalogplus.MainActivity",
+        "steps": [
+          {
+            "action": "launch",
+            "name": "Abrir"
+          },
+          {
+            "action": "assert_app",
+            "name": "Confirmar app"
+          },
+          {
+            "action": "assert",
+            "name": "Painel aberto",
+            "selector": {
+              "text": "Painel de ensaio"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Abrir preferências",
+            "selector": {
+              "text": "Preferências"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Aparência visível",
+            "selector": {
+              "text": "Aparência"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Voltar",
+            "selector": {
+              "text": "Voltar ao painel"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Painel novamente",
+            "selector": {
+              "text": "Painel de ensaio"
+            }
+          }
+        ]
       }
     },
     {
-      "action": "tap",
-      "name": "Focar editor",
-      "selector": {
-        "description": "Novo título"
+      "id": "R02",
+      "plan": {
+        "version": 1,
+        "package": "com.readroid.catalogplus",
+        "activity": "com.readroid.catalogplus.MainActivity",
+        "steps": [
+          {
+            "action": "launch",
+            "name": "Abrir"
+          },
+          {
+            "action": "assert_app",
+            "name": "Confirmar app"
+          },
+          {
+            "action": "assert",
+            "name": "Estado inicial",
+            "selector": {
+              "text": "Contagem: 0"
+            }
+          },
+          {
+            "action": "assert_absent",
+            "name": "Valor novo ausente",
+            "selector": {
+              "text": "Contagem: 1"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Incrementar contador",
+            "selector": {
+              "text": "Incrementar"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Valor incrementado",
+            "selector": {
+              "text": "Contagem: 1"
+            }
+          },
+          {
+            "action": "restart",
+            "name": "Reiniciar"
+          },
+          {
+            "action": "assert",
+            "name": "Valor persistido",
+            "selector": {
+              "text": "Contagem: 1"
+            }
+          }
+        ]
       }
     },
     {
-      "action": "type",
-      "name": "Introduzir primeiro registo",
-      "text": "Livro teste A 496464"
-    },
-    {
-      "action": "tap",
-      "name": "Guardar primeiro registo",
-      "selector": {
-        "text": "Guardar título"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Primeiro registo guardado",
-      "selector": {
-        "text": "Livro teste A 496464"
-      }
-    },
-    {
-      "action": "assert_absent",
-      "name": "Segundo registo ainda ausente",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Focar editor novamente",
-      "selector": {
-        "description": "Novo título"
-      }
-    },
-    {
-      "action": "type",
-      "name": "Introduzir segundo registo",
-      "text": "Livro teste B eee5bd"
-    },
-    {
-      "action": "tap",
-      "name": "Guardar segundo registo",
-      "selector": {
-        "text": "Guardar título"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Segundo registo guardado",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Focar pesquisa",
-      "selector": {
-        "description": "Pesquisar registos"
-      }
-    },
-    {
-      "action": "type",
-      "name": "Pesquisar primeiro registo",
-      "text": "Livro teste A 496464"
-    },
-    {
-      "action": "assert",
-      "name": "Pesquisa encontrou primeiro registo",
-      "selector": {
-        "text": "Livro teste A 496464"
-      }
-    },
-    {
-      "action": "assert_absent",
-      "name": "Pesquisa excluiu segundo registo",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Limpar pesquisa",
-      "selector": {
-        "text": "Limpar pesquisa"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Segundo registo voltou à lista",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Selecionar primeiro registo para edição",
-      "selector": {
-        "description": "Editar Livro teste A 496464"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Focar editor de alteração",
-      "selector": {
-        "description": "Novo título"
-      }
-    },
-    {
-      "action": "type",
-      "name": "Introduzir registo alterado",
-      "text": "Livro teste C c7389c"
-    },
-    {
-      "action": "tap",
-      "name": "Guardar alteração",
-      "selector": {
-        "text": "Guardar título"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Registo alterado visível",
-      "selector": {
-        "text": "Livro teste C c7389c"
-      }
-    },
-    {
-      "action": "assert_absent",
-      "name": "Valor anterior eliminado da lista",
-      "selector": {
-        "text": "Livro teste A 496464"
-      }
-    },
-    {
-      "action": "restart",
-      "name": "Encerrar e reabrir após edição"
-    },
-    {
-      "action": "assert",
-      "name": "Alteração persistida",
-      "selector": {
-        "text": "Livro teste C c7389c"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Segundo registo preservado",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Selecionar segundo registo para eliminação",
-      "selector": {
-        "description": "Eliminar Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Confirmar eliminação",
-      "selector": {
-        "text": "Confirmar eliminação"
-      }
-    },
-    {
-      "action": "assert_absent",
-      "name": "Segundo registo eliminado",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "restart",
-      "name": "Encerrar e reabrir após eliminação"
-    },
-    {
-      "action": "assert_absent",
-      "name": "Eliminação persistida",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Registo restante persistido",
-      "selector": {
-        "text": "Livro teste C c7389c"
+      "id": "R03",
+      "plan": {
+        "version": 1,
+        "package": "com.readroid.catalogplus",
+        "activity": "com.readroid.catalogplus.MainActivity",
+        "steps": [
+          {
+            "action": "launch",
+            "name": "Abrir"
+          },
+          {
+            "action": "assert_app",
+            "name": "Confirmar app"
+          },
+          {
+            "action": "tap",
+            "name": "Abrir preferências",
+            "selector": {
+              "text": "Preferências"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Tema inicialmente claro",
+            "selector": {
+              "description": "Tema escuro",
+              "checkable": true,
+              "checked": false
+            }
+          },
+          {
+            "action": "capture",
+            "name": "Captar claro",
+            "capture": "light"
+          },
+          {
+            "action": "tap",
+            "name": "Ativar tema",
+            "selector": {
+              "description": "Tema escuro",
+              "checkable": true,
+              "checked": false
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Interruptor ativo",
+            "selector": {
+              "description": "Tema escuro",
+              "checkable": true,
+              "checked": true
+            }
+          },
+          {
+            "action": "assert_darker",
+            "name": "Verificar alteração visual",
+            "baseline": "light",
+            "min_delta": 60
+          },
+          {
+            "action": "restart",
+            "name": "Reiniciar"
+          },
+          {
+            "action": "tap",
+            "name": "Reabrir preferências",
+            "selector": {
+              "text": "Preferências"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Preferência preservada",
+            "selector": {
+              "description": "Tema escuro",
+              "checkable": true,
+              "checked": true
+            }
+          },
+          {
+            "action": "assert_darker",
+            "name": "Verificar visual após reinício",
+            "baseline": "light",
+            "min_delta": 60
+          }
+        ]
       }
     }
   ]

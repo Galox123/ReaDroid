@@ -3,7 +3,7 @@ name: ReaDroid Runtime Validation
 on:
   push:
     branches:
-      - 'readroid/runtime_e2b5fb15f46b'
+      - 'readroid/validation-engine-3-0-lab-20261216'
     paths:
       - '.github/workflows/readroid-runtime.yml'
       - 'ci/readroid-runtime/**'
@@ -16,7 +16,7 @@ permissions:
 jobs:
   runtime-validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -51,7 +51,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
           script: |
             sleep 20
-            python ci/readroid-runtime/runtime_validation.py --apk ci/android-smoke/app/build/outputs/apk/debug/app-debug.apk --plan ci/readroid-runtime/plan.json --output runtime-results --allow-emulator
+            python ci/readroid-runtime/suite_validation.py --apk ci/android-smoke/app/build/outputs/apk/debug/app-debug.apk --suite ci/readroid-runtime/plan.json --output runtime-results --allow-emulator
+            if python ci/readroid-runtime/suite_validation.py --apk ci/android-smoke/app/build/outputs/apk/debug/app-debug.apk --suite ci/readroid-runtime/negative.json --output runtime-results/negative --allow-emulator; then echo 'Negative scenario wrongly approved'; exit 1; fi
+            test ! -f runtime-results/negative/tested.apk
+            python -c "import json; d=json.load(open('runtime-results/negative/report.json')); assert d['status']=='functional_or_infrastructure_failure' and d['cases'][0]['steps'][-1]['status']=='failed'; print('NEGATIVE CONTROL CONFIRMED')"
       - name: Ensure infrastructure failures are reported
         if: always()
         run: |

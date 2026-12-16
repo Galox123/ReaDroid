@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "package": "com.readroid.catalogplus",
+  "activity": "com.readroid.catalogplus.MainActivity",
+  "goal": "Verificar rejeição de um comportamento propositadamente inexistente",
+  "evidence": {},
+  "gaps": [],
+  "requirements": [
+    {
+      "id": "R01",
+      "description": "A contagem não pode avançar para um valor fictício",
+      "kind": "interaction",
+      "evidence": []
+    }
+  ],
+  "cases": [
+    {
+      "id": "R01",
+      "plan": {
+        "version": 1,
+        "package": "com.readroid.catalogplus",
+        "activity": "com.readroid.catalogplus.MainActivity",
+        "steps": [
+          {
+            "action": "launch",
+            "name": "Abrir"
+          },
+          {
+            "action": "assert_app",
+            "name": "Confirmar app"
+          },
+          {
+            "action": "tap",
+            "name": "Incrementar contador",
+            "selector": {
+              "text": "Incrementar"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Valor fictício inexistente",
+            "selector": {
+              "text": "Contagem: 9999"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
