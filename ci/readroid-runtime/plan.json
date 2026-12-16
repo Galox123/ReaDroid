@@ -2,216 +2,287 @@
   "version": 1,
   "package": "com.readroid.catalogplus",
   "activity": "com.readroid.catalogplus.MainActivity",
-  "steps": [
+  "goal": "Validar catálogo de teste independente: criação, pesquisa, edição, eliminação e persistência",
+  "evidence": {},
+  "requirements": [
     {
-      "action": "launch",
-      "name": "Abrir aplicação"
+      "id": "R01",
+      "description": "Criar, pesquisar e editar dois registos; preservar a alteração depois de reiniciar",
+      "kind": "persistence",
+      "evidence": []
     },
     {
-      "action": "assert_app",
-      "name": "Confirmar aplicação visível"
-    },
+      "id": "R02",
+      "description": "Criar, eliminar e confirmar ausência após reinício",
+      "kind": "persistence",
+      "evidence": []
+    }
+  ],
+  "gaps": [],
+  "cases": [
     {
-      "action": "assert_absent",
-      "name": "Confirmar ausência do primeiro registo",
-      "selector": {
-        "text": "Livro teste A 496464"
+      "id": "R01",
+      "plan": {
+        "version": 1,
+        "package": "com.readroid.catalogplus",
+        "activity": "com.readroid.catalogplus.MainActivity",
+        "steps": [
+          {
+            "action": "launch",
+            "name": "Abrir aplicação"
+          },
+          {
+            "action": "assert_app",
+            "name": "Confirmar aplicação visível"
+          },
+          {
+            "action": "assert_absent",
+            "name": "Confirmar ausência do primeiro registo",
+            "selector": {
+              "text": "Livro teste A 496464"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Focar editor",
+            "selector": {
+              "description": "Novo título"
+            }
+          },
+          {
+            "action": "type",
+            "name": "Introduzir primeiro registo",
+            "text": "Livro teste A 496464"
+          },
+          {
+            "action": "tap",
+            "name": "Guardar primeiro registo",
+            "selector": {
+              "text": "Guardar título"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Primeiro registo guardado",
+            "selector": {
+              "text": "Livro teste A 496464"
+            }
+          },
+          {
+            "action": "assert_absent",
+            "name": "Segundo registo ainda ausente",
+            "selector": {
+              "text": "Livro teste B eee5bd"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Focar editor novamente",
+            "selector": {
+              "description": "Novo título"
+            }
+          },
+          {
+            "action": "type",
+            "name": "Introduzir segundo registo",
+            "text": "Livro teste B eee5bd"
+          },
+          {
+            "action": "tap",
+            "name": "Guardar segundo registo",
+            "selector": {
+              "text": "Guardar título"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Segundo registo guardado",
+            "selector": {
+              "text": "Livro teste B eee5bd"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Focar pesquisa",
+            "selector": {
+              "description": "Pesquisar registos"
+            }
+          },
+          {
+            "action": "type",
+            "name": "Pesquisar primeiro registo",
+            "text": "Livro teste A 496464"
+          },
+          {
+            "action": "assert",
+            "name": "Pesquisa encontrou primeiro registo",
+            "selector": {
+              "text": "Livro teste A 496464"
+            }
+          },
+          {
+            "action": "assert_absent",
+            "name": "Pesquisa excluiu segundo registo",
+            "selector": {
+              "text": "Livro teste B eee5bd"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Limpar pesquisa",
+            "selector": {
+              "text": "Limpar pesquisa"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Segundo registo voltou à lista",
+            "selector": {
+              "text": "Livro teste B eee5bd"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Selecionar primeiro registo para edição",
+            "selector": {
+              "description": "Editar Livro teste A 496464"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Focar editor de alteração",
+            "selector": {
+              "description": "Novo título"
+            }
+          },
+          {
+            "action": "type",
+            "name": "Introduzir registo alterado",
+            "text": "Livro teste C c7389c"
+          },
+          {
+            "action": "tap",
+            "name": "Guardar alteração",
+            "selector": {
+              "text": "Guardar título"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Registo alterado visível",
+            "selector": {
+              "text": "Livro teste C c7389c"
+            }
+          },
+          {
+            "action": "assert_absent",
+            "name": "Valor anterior eliminado da lista",
+            "selector": {
+              "text": "Livro teste A 496464"
+            }
+          },
+          {
+            "action": "restart",
+            "name": "Encerrar e reabrir após edição"
+          },
+          {
+            "action": "assert",
+            "name": "Alteração persistida",
+            "selector": {
+              "text": "Livro teste C c7389c"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Segundo registo preservado",
+            "selector": {
+              "text": "Livro teste B eee5bd"
+            }
+          }
+        ]
       }
     },
     {
-      "action": "tap",
-      "name": "Focar editor",
-      "selector": {
-        "description": "Novo título"
-      }
-    },
-    {
-      "action": "type",
-      "name": "Introduzir primeiro registo",
-      "text": "Livro teste A 496464"
-    },
-    {
-      "action": "tap",
-      "name": "Guardar primeiro registo",
-      "selector": {
-        "text": "Guardar título"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Primeiro registo guardado",
-      "selector": {
-        "text": "Livro teste A 496464"
-      }
-    },
-    {
-      "action": "assert_absent",
-      "name": "Segundo registo ainda ausente",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Focar editor novamente",
-      "selector": {
-        "description": "Novo título"
-      }
-    },
-    {
-      "action": "type",
-      "name": "Introduzir segundo registo",
-      "text": "Livro teste B eee5bd"
-    },
-    {
-      "action": "tap",
-      "name": "Guardar segundo registo",
-      "selector": {
-        "text": "Guardar título"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Segundo registo guardado",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Focar pesquisa",
-      "selector": {
-        "description": "Pesquisar registos"
-      }
-    },
-    {
-      "action": "type",
-      "name": "Pesquisar primeiro registo",
-      "text": "Livro teste A 496464"
-    },
-    {
-      "action": "assert",
-      "name": "Pesquisa encontrou primeiro registo",
-      "selector": {
-        "text": "Livro teste A 496464"
-      }
-    },
-    {
-      "action": "assert_absent",
-      "name": "Pesquisa excluiu segundo registo",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Limpar pesquisa",
-      "selector": {
-        "text": "Limpar pesquisa"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Segundo registo voltou à lista",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Selecionar primeiro registo para edição",
-      "selector": {
-        "description": "Editar Livro teste A 496464"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Focar editor de alteração",
-      "selector": {
-        "description": "Novo título"
-      }
-    },
-    {
-      "action": "type",
-      "name": "Introduzir registo alterado",
-      "text": "Livro teste C c7389c"
-    },
-    {
-      "action": "tap",
-      "name": "Guardar alteração",
-      "selector": {
-        "text": "Guardar título"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Registo alterado visível",
-      "selector": {
-        "text": "Livro teste C c7389c"
-      }
-    },
-    {
-      "action": "assert_absent",
-      "name": "Valor anterior eliminado da lista",
-      "selector": {
-        "text": "Livro teste A 496464"
-      }
-    },
-    {
-      "action": "restart",
-      "name": "Encerrar e reabrir após edição"
-    },
-    {
-      "action": "assert",
-      "name": "Alteração persistida",
-      "selector": {
-        "text": "Livro teste C c7389c"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Segundo registo preservado",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Selecionar segundo registo para eliminação",
-      "selector": {
-        "description": "Eliminar Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "tap",
-      "name": "Confirmar eliminação",
-      "selector": {
-        "text": "Confirmar eliminação"
-      }
-    },
-    {
-      "action": "assert_absent",
-      "name": "Segundo registo eliminado",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "restart",
-      "name": "Encerrar e reabrir após eliminação"
-    },
-    {
-      "action": "assert_absent",
-      "name": "Eliminação persistida",
-      "selector": {
-        "text": "Livro teste B eee5bd"
-      }
-    },
-    {
-      "action": "assert",
-      "name": "Registo restante persistido",
-      "selector": {
-        "text": "Livro teste C c7389c"
+      "id": "R02",
+      "plan": {
+        "version": 1,
+        "package": "com.readroid.catalogplus",
+        "activity": "com.readroid.catalogplus.MainActivity",
+        "steps": [
+          {
+            "action": "launch",
+            "name": "Abrir aplicação"
+          },
+          {
+            "action": "assert_app",
+            "name": "Confirmar aplicação visível"
+          },
+          {
+            "action": "assert_absent",
+            "name": "Confirmar ausência do primeiro registo",
+            "selector": {
+              "text": "Livro teste A 496464"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Focar editor",
+            "selector": {
+              "description": "Novo título"
+            }
+          },
+          {
+            "action": "type",
+            "name": "Introduzir primeiro registo",
+            "text": "Livro teste A 496464"
+          },
+          {
+            "action": "tap",
+            "name": "Guardar primeiro registo",
+            "selector": {
+              "text": "Guardar título"
+            }
+          },
+          {
+            "action": "assert",
+            "name": "Primeiro registo guardado",
+            "selector": {
+              "text": "Livro teste A 496464"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Selecionar registo para eliminação",
+            "selector": {
+              "description": "Eliminar Livro teste A 496464"
+            }
+          },
+          {
+            "action": "tap",
+            "name": "Confirmar eliminação",
+            "selector": {
+              "text": "Confirmar eliminação"
+            }
+          },
+          {
+            "action": "assert_absent",
+            "name": "Registo eliminado",
+            "selector": {
+              "text": "Livro teste A 496464"
+            }
+          },
+          {
+            "action": "restart",
+            "name": "Encerrar e reabrir após eliminação"
+          },
+          {
+            "action": "assert_absent",
+            "name": "Eliminação persistida",
+            "selector": {
+              "text": "Livro teste A 496464"
+            }
+          }
+        ]
       }
     }
   ]

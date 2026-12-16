@@ -155,14 +155,20 @@ class MainActivity : Activity() {
                 (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT)
             }
             delete.setOnClickListener {
-                AlertDialog.Builder(this).setTitle("Remover este registo?")
+                val confirmation = AlertDialog.Builder(this).setTitle("Remover este registo?")
                     .setMessage(item.value).setNegativeButton("Cancelar",null)
                     .setPositiveButton("Confirmar eliminação") { _,_ ->
                         if (commit(values.filterNot { it.id==item.id })) {
                             if (editingId==item.id) { editingId=null;editor.setText("");status.text="Adicionar registo" }
                             render()
                         }
-                    }.show()
+                    }.create()
+                confirmation.show()
+                confirmation.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                    isAllCaps = false
+                    text = "Confirmar eliminação"
+                    contentDescription = "Confirmar eliminação"
+                }
             }
         }
     }
