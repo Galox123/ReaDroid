@@ -2,6 +2,8 @@
 from __future__ import annotations
 import hashlib
 import json
+import os
+import tempfile
 import re
 from pathlib import Path
 try:
@@ -143,11 +145,13 @@ def model_document(raw):
 
 
 def ask_json(prompt,validate,ask=None,kind="product_spec",progress=print):
+    from .incremental_v210 import RemoteFailure
     if ask is None:
         from .incremental_v210 import request_model
         def ask(prompt,event):
             return request_model(prompt,kind,event,wire=event["wire"])
     reason=""
+    network_retry=False
     for attempt in range(3):
         try:
             event={"wire":"schema" if attempt==0 else "lines"}
@@ -156,25 +160,65 @@ def ask_json(prompt,validate,ask=None,kind="product_spec",progress=print):
             if kind=="product_steps" and isinstance(data,dict) and set(data)=={"steps"}:
                 data=data["steps"]
             return validate(data)
+        except RemoteFailure as exc:
+            # One retry within the same three-call budget, only for known transient
+            # transport failures. No retry on authentication, quota or rate limit.
+            if not exc.retryable or network_retry or attempt==2:
+                raise
+            network_retry=True
+            progress("[REA] Rede temporariamente indisponível; uma única nova tentativa.")
+            import time
+            time.sleep(2)
         except (ValueError,RecursionError) as exc:
             reason=str(exc)[:240]
             progress(f"[REA] Planeamento: resposta {attempt+1}/3 recusada ({reason}).")
-        # RemoteFailure is deliberately not caught: do not retry quota/auth/network failures.
     raise ValueError("Planeamento recusado após três respostas: "+reason)
 
-def create_suite(project,goal,summary=None,ask=None,progress=print):
+def create_suite(project,goal,summary=None,ask=None,progress=print,checkpoint=None):
     from .runtime_plan import create_smoke_plan
     smoke,_=create_smoke_plan(project)
     bounded_text(goal,6000)
     ev=evidence_catalog(summary)
-    spec=ask_json(
-        "Define an independent Android product scope for the exact user goal. Return one direct JSON object, no prose or nested JSON string. "
-        'Format: {"requirements":[{"id":"R01","description":"specific behavior","kind":"interaction|navigation|persistence|appearance","evidence":["observed_key"]}],"gaps":["explicit goal portions outside scope"]}. '
-        "Use 1 to 5 distinct concrete requirements, sequential IDs R01 etc, no generic launch/smoke items. "
-        "Cover the entire explicit goal or put every excluded/uncertain part in gaps. Do NOT infer behavior from static indicators; evidence references are context only. "
-        "For appearance use appearance only for a measurable light/dark change. No account access, network dependencies or permissions. "
-        "Do not copy proprietary design/assets. Goal: "+json.dumps(goal,ensure_ascii=False)+"\nObserved static indicator counts: "+json.dumps(ev),
-        lambda s:validate_requirements(s,ev),ask,kind="product_spec",progress=progress)
+    context={"version":1,"package":smoke["package"],"activity":smoke["activity"],"goal":goal,"evidence":ev}
+    checkpoint=Path(checkpoint) if checkpoint is not None else None
+    stored_cases=[]
+    if checkpoint is not None and checkpoint.exists():
+        if checkpoint.is_symlink() or not checkpoint.is_file() or checkpoint.stat().st_size>150_000:
+            raise ValueError("Checkpoint de planeamento inválido.")
+        stored=json.loads(checkpoint.read_text(encoding="utf-8"),object_pairs_hook=strict_object)
+        if not isinstance(stored,dict) or set(stored)!={"context","spec","cases","digest"}:
+            raise ValueError("Checkpoint de planeamento inválido.")
+        payload={k:stored[k] for k in ("context","spec","cases")}
+        if stored["context"]!=context or stored["digest"]!=digest(payload):
+            raise ValueError("Checkpoint de planeamento divergente; não substituir.")
+        spec=validate_requirements(stored["spec"],ev)
+        stored_cases=stored["cases"]
+        if not isinstance(stored_cases,list) or len(stored_cases)>len(spec["requirements"]):
+            raise ValueError("Casos guardados inválidos.")
+        progress(f"[REA] Planeamento retomado: {len(stored_cases)}/{len(spec['requirements'])} cenários guardados.")
+    else:
+        spec=ask_json(
+            "Define an independent Android product scope for the exact user goal. Return one direct JSON object, no prose or nested JSON string. "
+            'Format: {"requirements":[{"id":"R01","description":"specific behavior","kind":"interaction|navigation|persistence|appearance","evidence":["observed_key"]}],"gaps":["explicit goal portions outside scope"]}. '
+            "Use 1 to 5 distinct concrete requirements, sequential IDs R01 etc, no generic launch/smoke items. "
+            "Cover the entire explicit goal or put every excluded/uncertain part in gaps. Do NOT infer behavior from static indicators; evidence references are context only. "
+            "For appearance use appearance only for a measurable light/dark change. No account access, network dependencies or permissions. "
+            "Do not copy proprietary design/assets. Goal: "+json.dumps(goal,ensure_ascii=False)+"\nObserved static indicator counts: "+json.dumps(ev),
+            lambda s:validate_requirements(s,ev),ask,kind="product_spec",progress=progress)
+
+    def save_checkpoint(cases):
+        if checkpoint is None: return
+        payload={"context":context,"spec":spec,"cases":cases}
+        content=json.dumps(dict(payload,digest=digest(payload)),ensure_ascii=False,indent=2)+"\n"
+        fd,name=tempfile.mkstemp(prefix=".planning_",dir=checkpoint.parent)
+        temp=Path(name)
+        try:
+            with os.fdopen(fd,"w",encoding="utf-8") as file:
+                file.write(content)
+            temp.replace(checkpoint)
+        finally:
+            temp.unlink(missing_ok=True)
+    if not stored_cases: save_checkpoint([])
     suite={"version":1,"package":smoke["package"],"activity":smoke["activity"],"goal":goal,"evidence":ev,**spec,"cases":[]}
     budget=MAX_STEPS_TOTAL
     for i,r in enumerate(spec["requirements"]):
@@ -183,22 +227,32 @@ def create_suite(project,goal,summary=None,ask=None,progress=print):
         def verify(steps):
             if not isinstance(steps,list) or len(steps)>cap: raise ValueError("Limite de passos do cenário.")
             return validate_behavior({**{k:smoke[k] for k in ("version","package","activity")},"steps":steps},r["kind"])
-        plan=ask_json(
-            "Create an acceptance test BEFORE implementation for this independent product. Return one direct JSON object containing the key \"steps\" and its array of step objects, not code. "
-            f"4 to {cap} steps. Each case starts on a fresh install with no saved data. First launch then assert_app. "
-            'Step schemas: {"action":"launch|restart|assert_app|back","name":"unique name"}; '
-            '{"action":"tap|assert|assert_absent","name":"unique name","selector":{"text":"exact label"}}; '
-            'selector can use exact description or resource, optionally checked/checkable booleans. '
-            '{"action":"type","name":"unique name","text":"Fictional 123"}; '
-            '{"action":"capture","name":"unique name","capture":"baseline"}; '
-            '{"action":"assert_darker","name":"unique name","baseline":"baseline","min_delta":30}. '
-            "Use unique accessible control labels, ASCII fictional input, action then independent observable assertions. For persistence assert initial absence or check state, change it, assert the change, restart and assert the unchanged result. "
-            "For appearance capture light screen and compare dark screen. Include all preconditions such as adding sample records. Do not expect preseeded values. "
-            "No external services or proprietary UI. Specify meaningful behavior, not a shallow label check. "
-            "Product scope: "+json.dumps(spec["requirements"],ensure_ascii=False)+"\nTarget requirement: "+json.dumps(r,ensure_ascii=False),
-            verify,ask,kind="product_steps",progress=progress)
+        if i<len(stored_cases):
+            case=stored_cases[i]
+            if not isinstance(case,dict) or set(case)!={"id","plan"} or case["id"]!=r["id"] or not isinstance(case["plan"],dict):
+                raise ValueError("Caso guardado não corresponde ao requisito.")
+            plan=verify(case["plan"].get("steps"))
+            if plan!=case["plan"]:
+                raise ValueError("Identidade do cenário guardado divergente.")
+        else:
+            plan=ask_json(
+                "Create an acceptance test BEFORE implementation for this independent product. Return one direct JSON object containing the key \"steps\" and its array of step objects, not code. "
+                f"4 to {cap} steps. Each case starts on a fresh install with no saved data. First launch then assert_app. "
+                'Step schemas: {"action":"launch|restart|assert_app|back","name":"unique name"}; '
+                '{"action":"tap|assert|assert_absent","name":"unique name","selector":{"text":"exact label"}}; '
+                'selector can use exact description or resource, optionally checked/checkable booleans. '
+                '{"action":"type","name":"unique name","text":"Fictional 123"}; '
+                '{"action":"capture","name":"unique name","capture":"baseline"}; '
+                '{"action":"assert_darker","name":"unique name","baseline":"baseline","min_delta":30}. '
+                "Use unique accessible control labels, ASCII fictional input, action then independent observable assertions. For persistence assert initial absence or check state, change it, assert the change, restart and assert the unchanged result. "
+                "For appearance capture light screen and compare dark screen. Include all preconditions such as adding sample records. Do not expect preseeded values. "
+                "No external services or proprietary UI. Specify meaningful behavior, not a shallow label check. "
+                "Product scope: "+json.dumps(spec["requirements"],ensure_ascii=False)+"\nTarget requirement: "+json.dumps(r,ensure_ascii=False),
+                verify,ask,kind="product_steps",progress=progress)
         suite["cases"].append({"id":r["id"],"plan":plan})
         budget-=len(plan["steps"])
+        if i>=len(stored_cases): save_checkpoint(suite["cases"])
+        progress(f"[REA] Cenários aceites: {i+1}/{len(spec['requirements'])}; {MAX_STEPS_TOTAL-budget} passos.")
     return validate_suite(suite)
 
 def implementation_goal(suite):

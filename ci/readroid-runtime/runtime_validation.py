@@ -220,6 +220,26 @@ def parse_viewport(size,density):
     return result
 
 
+def crash_for_package(raw,package):
+    """Keep only AndroidRuntime crash blocks explicitly identifying this APK."""
+    if not isinstance(raw,(str,bytes)): return ""
+    if isinstance(raw,bytes): raw=raw[-200000:].decode("utf-8","replace")
+    blocks=[];current=[]
+    for line in raw[-200000:].splitlines():
+        if "AndroidRuntime:" not in line: continue
+        line=line.split("AndroidRuntime:",1)[1].strip()
+        if line.startswith("FATAL EXCEPTION"):
+            if current: blocks.append(current)
+            current=[]
+        if current or line.startswith("FATAL EXCEPTION"): current.append(line[:1000])
+    if current: blocks.append(current)
+    identity=re.compile(r"^Process: "+re.escape(package)+r"(?:[:][A-Za-z0-9_]+)?, PID: [0-9]+$")
+    matches=[b for b in blocks if any(identity.fullmatch(line) for line in b)]
+    if not matches: return ""
+    text="\n".join(matches[-1][:100])[:16000]
+    return re.sub(r"(?i)(?:ghp_|github_pat_|nvapi-|sk-)[A-Za-z0-9_-]+","[OCULTADO]",text)
+
+
 class Android:
     def __init__(self,serial,package,activity):
         if not re.fullmatch(r"emulator-\d{4,5}",serial):
@@ -258,6 +278,14 @@ class Android:
         print("[REA] Perfil efetivo:",json.dumps(self.viewport,ensure_ascii=False),flush=True)
         result=self.adb("install","-r",str(apk),timeout=90).decode("utf-8","replace")
         if "Success" not in result: raise ValidationError("Instalação não confirmada.")
+
+    def begin_case(self):
+        # The only target is the verified, dedicated CI emulator.
+        self.verify_emulator()
+        self.adb("logcat","-b","crash","-c",timeout=8,check=False)
+
+    def app_crash(self):
+        return crash_for_package(self.adb("logcat","-b","crash","-d","-t","300",timeout=8,check=False),self.package)
 
     def launch(self,restart=False):
         if restart: self.adb("shell","am","force-stop",self.package)
@@ -325,6 +353,7 @@ def execute(android,plan,apk,output):
     captures={}
     try:
         android.install(apk)
+        if hasattr(android,"begin_case"): android.begin_case()
         report["viewport"]=getattr(android,"viewport",None)
         for i,step in enumerate(plan["steps"],1):
             t=time.monotonic(); row={"step":i,"name":step["name"],"action":step["action"],"status":"running"}
@@ -357,6 +386,14 @@ def execute(android,plan,apk,output):
                 try: (output/"failure.png").write_bytes(android.screenshot())
                 except Exception: pass
                 report["status"]="selector_unresolved" if isinstance(exc,SelectorFailure) else "functional_failure"
+                if hasattr(android,"app_crash"):
+                    try:
+                        crash=android.app_crash()
+                        if isinstance(crash,str) and crash:
+                            report["status"]="app_crash"
+                            row["crash"]=crash
+                            (output/"failure_crash.txt").write_text(crash+"\n",encoding="utf-8")
+                    except Exception: pass
                 root=getattr(android,"last_hierarchy",None)
                 if root is not None:
                     inventory=ui_inventory(root,plan["package"])
@@ -379,6 +416,7 @@ def execute(android,plan,apk,output):
         for row in report["steps"]:
             lines.append(f"[{row['status']}] {row['step']}. {row['name']} ({row['duration_seconds']}s)")
             if "error" in row: lines.append("  "+row["error"])
+            if "crash" in row: lines.append("  Crash Android confirmado; consultar failure_crash.txt.")
             if "visible_controls" in row: lines.append("  Controlos checkable: "+json.dumps(row["visible_controls"],ensure_ascii=False))
             if "delta" in row: lines.append(f"  Luminosidade mediana: {row['baseline_luminance']} → {row['median_luminance']}; diferença {row['delta']}")
         if report.get("viewport"): lines.append("Perfil do ecrã: "+json.dumps(report["viewport"],ensure_ascii=False))
