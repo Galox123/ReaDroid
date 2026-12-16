@@ -2,11 +2,11 @@ import os,subprocess,re,time,json,hashlib,xml.etree.ElementTree as ET
 from pathlib import Path
 out=Path('proof');out.mkdir(exist_ok=True)
 apk=Path('app/build/outputs/apk/debug/app-debug.apk')
-pkg='pt.readroid.studio'
+pkg='pt.readroid.studio.next'
 def adb(*args):return subprocess.check_output(['adb',*map(str,args)],timeout=60)
 def sh(*args):return adb('shell',*args).decode().strip()
 def start():
- sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/.MainActivity');time.sleep(1)
+ sh('am','force-stop',pkg);sh('am','start','-W','-n',pkg+'/pt.readroid.studio.MainActivity');time.sleep(1)
 def snap(name):
  (out/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
 def ui():
@@ -35,12 +35,14 @@ try:
  sh('logcat','-b','crash','-c')
  start();find('Importar APK');snap('home');passed('Standalone launch')
  tap('Aplicações instaladas');tap('Pesquisar aplicações');sh('input','text','readroid');time.sleep(.6);sh('input','keyevent','KEYCODE_BACK');time.sleep(.7);find(pkg,True);find('Exportar relatório');snap('analysis');passed('Installed app analysis')
+ tap('Motor');find('Índice DEX');snap('motor');passed('DEX index opens')
  tap('Manifesto');find('android.permission.INTERNET',part=True);passed('Manifest permissions')
  tap('Exportar relatório');path=find('Downloads/ReaDroid_',part=True)
  name=path.split('/')[-1]
  raw=adb('exec-out','cat','/sdcard/Download/'+name)
  report=json.loads(raw.split(b'\n',1)[1])
  assert report['sha256']==hashlib.sha256(apk.read_bytes()).hexdigest() and report['package']==pkg and report['dex']>0
+ d=report['deep'];assert d['dexRead']==report['dex'] and d['classes']>100 and 'Compose' in d['frameworks'] and 'pt.readroid.studio.MainActivity' in d['candidates'];passed('DEX tables and Compose detected')
  (out/'report.txt').write_bytes(raw)
  passed('Exported report verified against original APK SHA256')
  start();find(pkg);tap('Projetos');find(pkg);passed('Project survives process restart')
@@ -50,6 +52,7 @@ try:
  n=toggle();assert n.get('checked')=='true'
  a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')));sh('input','tap',(a+c)//2,(b+d)//2);time.sleep(.6)
  assert toggle().get('checked')=='false';start();tap('Definições');assert toggle().get('checked')=='false';snap('settings');passed('Light theme persisted')
+ find('Fornecedor ·',True,True);tap('OpenAI');find('api.openai.com',part=True);snap('provider');passed('Switch to OpenAI profile')
  tap('Início');find('Importar APK');snap('projects')
  adb('push',apk,'/sdcard/Download/AlphaSample.apk')
  sh('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/AlphaSample.apk')

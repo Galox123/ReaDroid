@@ -14,9 +14,11 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    defaultConfig { applicationId = "pt.readroid.studio"; minSdk = 29; targetSdk = 35; versionCode = 1; versionName = "4.0-alpha01" }
+    defaultConfig { applicationId = "pt.readroid.studio.next"; minSdk = 29; targetSdk = 35; versionCode = 2; versionName = "4.0-alpha02" }
 }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.10.1")

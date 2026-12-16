@@ -19,7 +19,8 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.*
 import kotlinx.coroutines.*
@@ -34,7 +35,9 @@ class Workspace(app:android.app.Application):AndroidViewModel(app) {
     var dark by mutableStateOf(engine.prefs.getBoolean("dark",true))
     var busy by mutableStateOf("")
     var message by mutableStateOf("")
-    var configured by mutableStateOf(engine.prefs.contains("secret"))
+    var active by mutableStateOf(engine.provider)
+    var configured by mutableStateOf(engine.has(active))
+    var origin="Projetos"
     init { run("A abrir projetos",{engine.projects()}) { projects=it } }
     fun <T> run(label:String,action:()->T,done:(T)->Unit){
         if(busy!="")return
@@ -44,7 +47,7 @@ class Workspace(app:android.app.Application):AndroidViewModel(app) {
             catch(e:Exception) {
                 message=when(e){
                     is java.util.zip.ZipException -> "Não foi possível ler o APK. Verifica o formato do ficheiro."
-                    is java.net.SocketTimeoutException -> "A NVIDIA demorou demasiado a responder."
+                    is java.net.SocketTimeoutException -> "O serviço demorou demasiado a responder."
                     is SecurityException -> "O Android não autorizou o acesso. Seleciona o ficheiro em Importar APK."
                     is java.io.IOException -> "Falha de ligação ou leitura. Verifica a origem e tenta novamente."
                     is IllegalArgumentException,is IllegalStateException -> e.message?.take(160) ?: "Dados inválidos."
@@ -54,19 +57,23 @@ class Workspace(app:android.app.Application):AndroidViewModel(app) {
         }
     }
     fun go(dest:String){ page=dest;message="" }
-    fun open(j:JSONObject){current=j;go("Análise")}
+    fun open(j:JSONObject){origin=page;current=j;go("Análise")}
     fun inspect(uri:Uri?=null,pkg:String?=null){
         run("A analisar o APK localmente",{engine.inspect(uri,pkg)}) { j ->
             projects=listOf(j)+projects.filter { it.optString("sha256")!=j.optString("sha256") }
             open(j)
         }
     }
-    fun update(j:JSONObject,ai:Boolean,note:String=""){
-        run(if(ai)"A consultar a NVIDIA" else "A guardar notas",{
+    fun update(j:JSONObject,ai:Boolean,note:String="",more:Boolean=false){
+        run(if(ai)"A consultar $active" else "A guardar notas",{
             val copy=JSONObject(j.toString())
-            if(ai)copy.put("ai",engine.explain(j)) else copy.put("notes",note)
+            if(ai){
+                val a=engine.ask(j,more)
+                val result=(if(more)j.optString("ai")+"\n" else "")+a.body
+                copy.put("ai",result).put("partial",a.partial).put("reason",a.reason).put("author",active+" · "+engine.model(active))
+            } else copy.put("notes",note)
             engine.save(copy);copy
-        }) { v -> current=v;projects=listOf(v)+projects.filter { it!==j };message=if(ai)"Interpretação guardada" else "Notas guardadas" }
+        }) { v -> current=v;projects=listOf(v)+projects.filter { it!==j };message=if(ai && v.optBoolean("partial"))"Texto parcial guardado · "+v.optString("reason") else if(ai)"Interpretação guardada" else "Notas guardadas" }
     }
 }
 class MainActivity:ComponentActivity(){
@@ -109,7 +116,7 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
     val tabs=listOf("Início","Projetos","Definições")
     val page=v.page
     val isRoot=page in tabs
-    val back={v.go(if(page=="Análise")"Projetos" else "Início")}
+    val back={v.go(if(page=="Análise")v.origin else "Início")}
     BackHandler(enabled=page!="Início" || v.busy!=""){if(v.busy=="")back()}
     Surface(color=colors.background,contentColor=colors.onSurface,modifier=Modifier.fillMaxSize()){
         Column(Modifier.safeDrawingPadding().imePadding()){
@@ -117,7 +124,7 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
                 if(!isRoot) TextButton(onClick=back){ Text("‹ Voltar") }
                 else Image(painterResource(R.drawable.mark),null,Modifier.size(35.dp))
                 Text(if(isRoot)"ReaDroid" else page,fontWeight=FontWeight.Bold,fontSize=22.sp,letterSpacing=(-0.7).sp,modifier=Modifier.weight(1f))
-                if(isRoot)Text("4.0  ALPHA",color=colors.primary,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                if(isRoot)Text("4.0  A02",color=colors.primary,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
             }
             if(v.message.isNotEmpty())Row(Modifier.fillMaxWidth().background(colors.surfaceVariant).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
                 Text(v.message,Modifier.weight(1f),fontSize=14.sp); TextButton(onClick={v.message=""}){Text("OK")}
@@ -175,34 +182,19 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
         if(v.busy!="") androidx.compose.ui.window.Dialog(onDismissRequest={}){ Panel { Text(v.busy);LinearProgressIndicator(Modifier.fillMaxWidth()) } }
     }
 }
-@Composable fun Settings(v:Workspace){
-    var model by remember{mutableStateOf(v.engine.prefs.getString("model","nvidia/nemotron-3.5-super-vl-120b-a12b").orEmpty())}
-    var key by remember{ mutableStateOf("") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-        Title("Definições")
-        Panel { Row(verticalAlignment=Alignment.CenterVertically){Text("Tema escuro",Modifier.weight(1f));Switch(v.dark,{v.dark=it;v.engine.prefs.edit().putBoolean("dark",it).apply()})} }
-        Panel {
-            Title("NVIDIA NIM")
-            Small(if(v.configured)"Chave guardada com Android Keystore" else "Opcional. A análise local funciona sem chave.")
-            OutlinedTextField(model,{model=it},Modifier.fillMaxWidth(),label={Text("Modelo")},singleLine=true)
-            OutlinedTextField(key,{key=it},Modifier.fillMaxWidth(),label={Text("Chave API")},singleLine=true,visualTransformation=PasswordVisualTransformation())
-            Action("Guardar definições"){v.run("A guardar",{v.engine.configure(model.trim(),key.trim())}){key="";v.configured=v.engine.prefs.contains("secret");v.message="Definições guardadas"}}
-            if(v.configured)TextButton(onClick={v.engine.prefs.edit().remove("secret").apply();v.configured=false;key=""}){Text("Remover chave")}
-        }
-        Small("Só os resultados ficam no dispositivo. A cópia temporária do APK é eliminada depois da análise.")
-    }
-}
 @Composable fun Details(v:Workspace,j:JSONObject){
     var confirm by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf(j.optString("notes")) }
     var tab by remember {mutableStateOf("Resumo")}
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+    val scroll=rememberScrollState()
+    LaunchedEffect(tab){scroll.scrollTo(0)}
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Title(j.getString("name"))
         Small(j.getString("package")+"  ·  "+j.getString("version"))
         Text(j.getString("scope"),color=colors.primary,fontWeight=FontWeight.SemiBold)
         Action("Exportar relatório"){v.run("A verificar a cópia",{v.engine.export(j)}){v.message=it}}
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            listOf("Resumo","Manifesto","Notas","IA").forEach { s-> Text(s,Modifier.clip(RoundedCornerShape(12.dp)).background(if(tab==s)colors.surfaceVariant else Color.Transparent).clickable{tab=s}.padding(horizontal=10.dp,vertical=14.dp),color=if(tab==s)colors.primary else colors.onSurfaceVariant,fontSize=14.sp) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
+            listOf("Resumo","Motor","Manifesto","IA","Notas").forEach { s-> Text(s,Modifier.clip(RoundedCornerShape(12.dp)).background(if(tab==s)colors.surfaceVariant else Color.Transparent).clickable{tab=s}.padding(horizontal=8.dp,vertical=14.dp),color=if(tab==s)colors.primary else colors.onSurfaceVariant,fontSize=14.sp) }
         }
         when(tab){
             "Resumo"->{
@@ -213,6 +205,7 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
                 Panel { Text("SHA-256");Small(j.getString("sha256")) }
                 TextButton(onClick={confirm="delete"}){Text("Eliminar projeto",color=colors.error)}
             }
+            "Motor"->DeepView(j)
             "Manifesto"->{
                 Panel{Text("Componentes");Small("Serviços · "+j.optInt("services")+"     Recetores · "+j.optInt("receivers")+"     Fornecedores · "+j.optInt("providers"))}
                 for((id,title) in listOf("permissions" to "Permissões","activities" to "Atividades")){
@@ -222,15 +215,94 @@ val colors: ColorScheme @Composable get()=MaterialTheme.colorScheme
             }
             "Notas"->Panel{OutlinedTextField(notes,{notes=it.take(8000)},Modifier.fillMaxWidth(),label={Text("Notas do projeto")},minLines=4);Action("Guardar notas"){v.update(j,false,notes)}}
             "IA"->Panel{
-                Text("Interpretação com NVIDIA")
-                Small("Só serão enviados os totais da análise. O APK, as notas e os identificadores ficam locais.")
-                if(v.configured)Action("Rever envio"){confirm="ai"} else Action("Configurar NVIDIA"){v.go("Definições")}
-                if(j.optString("ai").isNotBlank())Text(j.getString("ai"))
+                Title(v.active)
+                Small(v.engine.model(v.active))
+                Small("Envia contagens e tecnologias detetadas. O APK, os nomes das classes e as notas ficam locais.")
+                if(v.configured){
+                    if(j.optBoolean("partial") && j.optString("author")==v.active+" · "+v.engine.model(v.active) && j.optString("ai").length<64000 && j.optString("reason")!="content_filter")
+                        Action("Continuar resposta"){confirm="more"}
+                    Action("Rever envio"){confirm="ai"}
+                } else Action("Configurar IA"){v.go("Definições")}
+                if(j.optString("ai").isNotBlank()){
+                    Small(j.optString("author")+" · "+if(j.optBoolean("partial"))"Parcial · "+j.optString("reason") else "Guardada")
+                    androidx.compose.foundation.text.selection.SelectionContainer {Text(j.getString("ai"))}
+                }
             }
         }
     }
-    if(confirm!="")AlertDialog(onDismissRequest={confirm=""},title={Text(if(confirm=="ai")"Enviar totais à NVIDIA?" else "Eliminar projeto?")},text={Text(if(confirm=="ai")v.engine.brief(j) else "Os resultados e notas locais serão removidos. O APK original fica intacto.")},dismissButton={TextButton(onClick={confirm=""}){Text("Cancelar")}},confirmButton={TextButton(onClick={
-        if(confirm=="ai")v.update(j,true) else v.run("A eliminar",{v.engine.delete(j)}){v.projects=v.projects.filter { it!==j };v.current=null;v.go("Projetos")}
+    if(confirm!="")AlertDialog(onDismissRequest={confirm=""},title={Text(if(confirm!="delete")"Enviar para "+v.active+"?" else "Eliminar projeto?")},text={
+        Column(Modifier.verticalScroll(rememberScrollState())){
+            if(confirm!="delete"){
+                Small(v.engine.endpoint(v.active))
+                Text(JSONObject(v.engine.brief(j)).toString(2))
+                if(confirm=="more")Text("Inclui também o fim da resposta anterior (até 3000 caracteres).")
+            }else Text("Os resultados e notas locais serão removidos. O APK original fica intacto.")
+        }
+    },dismissButton={TextButton(onClick={confirm=""}){Text("Cancelar")}},confirmButton={TextButton(onClick={
+        if(confirm!="delete")v.update(j,true,more=confirm=="more") else v.run("A eliminar",{v.engine.delete(j)}){v.projects=v.projects.filter { it!==j };v.current=null;v.go("Projetos")}
         confirm=""
-    }){Text(if(confirm=="ai")"Enviar" else "Eliminar")}})
+    }){Text(if(confirm!="delete")"Enviar" else "Eliminar")}})
+}
+@Composable fun DeepView(j:JSONObject){
+    val d=j.optJSONObject("deep")
+    if(d==null){Small("Volta a analisar a aplicação para criar o índice DEX.");return}
+    Panel{
+        Title("Índice DEX")
+        Text("Classes · "+d.optInt("classes")+"   /   Métodos referenciados · "+d.optInt("methodIds"))
+        Small("DEX lidos · "+d.optInt("dexRead")+" de "+j.optInt("dex")+"\nSDK mínimo "+j.optInt("minSdk")+" · alvo "+j.optInt("targetSdk")+" · módulos adicionais detetados "+j.optInt("splits"))
+        Small("Análise estática do APK base. Os nomes são indícios e podem incluir bibliotecas. Contagens de métodos por DEX podem repetir referências.")
+    }
+    var q by remember{mutableStateOf("")}
+    OutlinedTextField(q,{q=it},Modifier.fillMaxWidth(),label={Text("Filtrar índice")},singleLine=true)
+    for((k,label) in listOf("frameworks" to "Tecnologias presentes","candidates" to "Possíveis ecrãs · até 120","packages" to "Pacotes por classes · top 25","abis" to "Arquiteturas nativas")){
+        val a=d.getJSONArray(k)
+        val rows=(0 until a.length()).map{a.getString(it)}.filter{it.contains(q,true)}
+        Panel{Text(label,fontWeight=FontWeight.Bold);Small(rows.joinToString("\n\n").ifBlank{"Sem resultados."})}
+    }
+}
+@Composable fun Settings(v:Workspace){
+    val e=v.engine
+    var p by remember{mutableStateOf(v.active)}
+    var show by remember{mutableStateOf(false)}
+    var remove by remember{mutableStateOf(false)}
+    var model by remember(p){mutableStateOf(e.model(p))}
+    var url by remember(p){mutableStateOf(e.endpoint(p))}
+    var token by remember(p){mutableStateOf("")}
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+        Panel { Row(verticalAlignment=Alignment.CenterVertically){Text("Tema escuro",Modifier.weight(1f));Switch(v.dark,{v.dark=it;e.prefs.edit().putBoolean("dark",it).apply()})} }
+        Panel{
+            Title("Inteligência artificial")
+            Small(if(v.configured)"Ativo · "+v.active else "Análise local · sem IA ativa")
+            Box{
+                OutlinedButton(onClick={show=true},modifier=Modifier.fillMaxWidth()){Text("Fornecedor · "+p+"  ▾")}
+                DropdownMenu(expanded=show,onDismissRequest={show=false}){
+                    providers.keys.forEach{item->DropdownMenuItem(text={Text(item)},onClick={p=item;show=false})}
+                }
+            }
+            if(p=="Personalizado"){
+                Small("API compatível com Chat Completions e Bearer. Usa apenas um serviço de confiança.")
+                OutlinedTextField(url,{url=it},Modifier.fillMaxWidth(),label={Text("URL HTTPS completo")})
+            }else Small(url)
+            OutlinedTextField(model,{model=it},Modifier.fillMaxWidth(),label={Text("Modelo")},maxLines=3)
+            OutlinedTextField(token,{token=it},Modifier.fillMaxWidth(),label={Text("Chave API")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
+            if(e.has(p))Small("Chave cifrada guardada. Deixa em branco para manter.")
+            Action("Guardar e ativar"){
+                v.run("A guardar",{e.configure(p,model.trim(),url.trim(),token.trim())}){
+                    token="";v.active=p;v.configured=true;v.message="Perfil ativo · "+p
+                }
+            }
+            if(v.configured && p==v.active && token.isEmpty() && url==e.endpoint(p) && model==e.model(p)){
+                Action("Testar ligação"){
+                    v.run("A testar $p",{e.ask()}){v.message=if(it.partial)"Ligação OK · resposta parcial" else "Ligação OK · "+p}
+                }
+                Small("O teste envia apenas um pedido de resposta OK e pode consumir quota.")
+            }
+            if(e.has(p))TextButton(onClick={remove=true}){Text("Remover chave")}
+        }
+        Small("Uma chave por fornecedor, protegida pelo Android Keystore. O modo local funciona sem chave.")
+    }
+    if(remove)AlertDialog(onDismissRequest={remove=false},title={Text("Remover chave de $p?")},dismissButton={TextButton(onClick={remove=false}){Text("Cancelar")}},confirmButton={TextButton(onClick={
+        e.prefs.edit().remove("secret.$p").apply();token="";remove=false
+        v.configured=e.has(v.active);v.message="Chave removida · "+p
+    }){Text("Remover")}})
 }
