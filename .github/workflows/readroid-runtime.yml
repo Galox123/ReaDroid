@@ -50,7 +50,14 @@ jobs:
           emulator-boot-timeout: 360
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
           script: |
-            sleep 20
+            sleep 12
+            adb install -r ci/android-smoke/app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -b crash -c
+            adb shell am start -W -n com.readroid.lumenreader/com.readroid.lumenreader.MainActivity
+            sleep 4
+            adb logcat -b crash -d -t 200 | tee /tmp/lumen-crash.log
+            if grep -q 'FATAL EXCEPTION' /tmp/lumen-crash.log; then mkdir -p runtime-results; cp /tmp/lumen-crash.log runtime-results/startup-crash.txt; exit 1; fi
+            adb shell am force-stop com.readroid.lumenreader
             python ci/readroid-runtime/suite_validation.py --apk ci/android-smoke/app/build/outputs/apk/debug/app-debug.apk --suite ci/readroid-runtime/plan.json --output runtime-results --allow-emulator
       - name: Ensure infrastructure failures are reported
         if: always()
